@@ -1,18 +1,21 @@
 /**
  * Quantum-Learn-A-Thon — OD (attendance) backend.
  *
- * A SEPARATE Apps Script project from the registration backend. It reads team
- * logins live from the "Registrations" tab (so new teams / changed credentials
- * work automatically) and writes OD details to two tabs in the same Sheet:
+ * Lives in its OWN Google Sheet (Extensions → Apps Script), separate from the
+ * registration Sheet, so the OD Sheet can be shared with faculty without exposing
+ * passwords/receipts. It reads team logins live from the registration Sheet's
+ * "Registrations" tab (new teams / changed credentials work automatically) and
+ * writes OD details to two tabs in THIS Sheet:
  *   "OD - by student" : one row per student, in the faculty's format
  *                       (Reg no, Course 1 name/code/slot/faculty..., Course 2 ...)
  *   "OD - by course"  : one row per course (filter by faculty / slot)
  *
- * Setup (once): paste the Sheet's URL into SHEET_URL, run setup(), then
- * Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+ * Setup (once): paste the REGISTRATION Sheet's URL into REGISTRATION_SHEET_URL,
+ * run setup(), then Deploy → New deployment → Web app
+ * (Execute as: Me, Who has access: Anyone).
  */
 
-const SHEET_URL = 'PASTE_THE_GOOGLE_SHEET_URL_HERE';
+const REGISTRATION_SHEET_URL = 'PASTE_THE_REGISTRATION_SHEET_URL_HERE';
 
 const OD_DATE = '14 Dec 2026 (Mon)';
 const REG_SHEET = 'Registrations';
@@ -42,14 +45,18 @@ const FACID_RE = /^[A-Z0-9]{3,12}$/;
 
 // ─────────────────────────── Setup ───────────────────────────
 function setup() {
-  const m = SHEET_URL.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  if (!m) throw new Error('Paste the Google Sheet URL into SHEET_URL first.');
-  PropertiesService.getScriptProperties().setProperty('SHEET_ID', m[1]);
-  const ss = ss_();
-  if (!ss.getSheetByName(REG_SHEET)) throw new Error('No "' + REG_SHEET + '" tab in that Sheet.');
+  const m = REGISTRATION_SHEET_URL.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (!m) throw new Error('Paste the registration Sheet URL into REGISTRATION_SHEET_URL first.');
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('REG_ID', m[1]);
+  props.setProperty('OD_ID', SpreadsheetApp.getActiveSpreadsheet().getId());
+  const reg = SpreadsheetApp.openById(m[1]);
+  if (!reg.getSheetByName(REG_SHEET)) throw new Error('No "' + REG_SHEET + '" tab in ' + reg.getName() + '.');
   ensureLong_();
   rebuildWide_();
-  Logger.log('Ready. Sheet: %s — tabs "%s" and "%s".', ss.getName(), WIDE_SHEET, LONG_SHEET);
+  const blank = ss_().getSheetByName('Sheet1');
+  if (blank && blank.getLastRow() === 0 && ss_().getSheets().length > 1) ss_().deleteSheet(blank);
+  Logger.log('Ready. Logins from "%s"; OD tabs in "%s".', reg.getName(), ss_().getName());
 }
 
 // ─────────────────────────── Web app ───────────────────────────
@@ -155,7 +162,7 @@ function auth_(d) {
   const fails = Number(cache.get(failKey) || 0);
   if (fails >= 8) return { ok: false, error: 'Too many wrong attempts. Wait 15 minutes, or contact a coordinator.' };
 
-  const reg = ss_().getSheetByName(REG_SHEET);
+  const reg = SpreadsheetApp.openById(prop_('REG_ID')).getSheetByName(REG_SHEET);
   const values = reg.getDataRange().getDisplayValues();
   for (let r = 1; r < values.length; r++) {
     const row = values[r];
@@ -279,10 +286,11 @@ function rebuildWide_(longSheet) {
 }
 
 // ─────────────────────────── Helpers ───────────────────────────
-function ss_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (!id) throw new Error('Run setup() first.');
-  return SpreadsheetApp.openById(id);
+function ss_() { return SpreadsheetApp.openById(prop_('OD_ID')); }
+function prop_(k) {
+  const v = PropertiesService.getScriptProperties().getProperty(k);
+  if (!v) throw new Error('Run setup() first.');
+  return v;
 }
 function up_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
 function key_(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase(); }
