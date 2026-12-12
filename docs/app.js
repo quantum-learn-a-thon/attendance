@@ -19,6 +19,8 @@
   var REGNO_RE = /^\d{2}[A-Z]{3}\d{4}$/;
   var CODE_RE = /^[A-Z]{3,5}\d{3,4}[A-Z]?$/;
   var FACID_RE = /^[A-Z0-9]{3,12}$/;
+  var SCHOOLS = ["SCOPE", "SENSE", "SELECT", "SMEC", "SCE", "SAS", "SSL", "VITBS", "VITSOL", "VFIT"];
+  var SCHOOL_OTHER_RE = /^[A-Za-z][A-Za-z0-9 &().,'\/-]{1,59}$/;
 
   var DEMO = /[?&]demo\b/.test(location.search);
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -170,6 +172,7 @@
     $("#od-date").textContent = state.odDate;
     $("#reg-no").value = m.saved ? m.saved.regNo : "";
     $("#reg-no").classList.remove("bad");
+    setSchool(m.saved ? m.saved.school : "");
     $("#course-list").textContent = "";
     var courses = m.saved && m.saved.courses.length ? m.saved.courses : [null];
     courses.forEach(function (c) { addCourse(c); });
@@ -260,6 +263,26 @@
     if (node) { node.scrollIntoView({ behavior: "smooth", block: "start" }); $('input[data-f="code"]', node).focus({ preventScroll: true }); }
   });
 
+  // ───────────── school ─────────────
+  function setSchool(v) {
+    v = String(v || "").trim();
+    var known = SCHOOLS.indexOf(v.toUpperCase()) !== -1;
+    $("#school").value = !v ? "" : known ? v.toUpperCase() : "__other";
+    $("#school-other").value = v && !known ? v : "";
+    $("#school").classList.remove("bad"); $("#school-other").classList.remove("bad");
+    $("#school-other-wrap").hidden = $("#school").value !== "__other";
+  }
+  $("#school").addEventListener("change", function () {
+    var other = this.value === "__other";
+    $("#school-other-wrap").hidden = !other;
+    if (other) $("#school-other").focus();
+  });
+  function readSchool() {
+    var v = $("#school").value;
+    if (v !== "__other") return v;
+    return $("#school-other").value.trim().replace(/\s+/g, " ");
+  }
+
   // ───────────── validation ─────────────
   function readCourse(node) {
     var g = function (f) { return $('input[data-f="' + f + '"]', node).value; };
@@ -303,6 +326,19 @@
       regInput.classList.add("bad"); regInput.focus();
       return setError(errEl, "Enter a valid VIT register number (e.g. 24BCE1234).");
     }
+    var school = readSchool();
+    if (!school) {
+      var sEl = $("#school").value === "__other" ? $("#school-other") : $("#school");
+      sEl.classList.add("bad"); sEl.focus();
+      return setError(errEl, "Choose your school (e.g. SCOPE).");
+    }
+    if ($("#school").value === "__other") {
+      if (SCHOOLS.indexOf(school.toUpperCase()) !== -1) school = school.toUpperCase();
+      else if (!SCHOOL_OTHER_RE.test(school)) {
+        $("#school-other").classList.add("bad"); $("#school-other").focus();
+        return setError(errEl, "Type your school's name (letters only, up to 60 characters).");
+      }
+    }
     var nodes = $$("#course-list .course"), courses = [], seen = {};
     for (var i = 0; i < nodes.length; i++) {
       var c = readCourse(nodes[i]);
@@ -321,13 +357,13 @@
     var btn = $("#submit-btn");
     busy(btn, true, "Submitting…");
     api({ action: "save", loginId: state.creds.loginId, password: state.creds.password,
-          member: state.member.name, pin: state.member.pin, regNo: regNo, courses: courses }).then(function (res) {
+          member: state.member.name, pin: state.member.pin, regNo: regNo, school: school, courses: courses }).then(function (res) {
       busy(btn, false);
       if (!res.ok) return setError(errEl, res.error);
       state.member.saved = res.saved;
       state.member.submitted = true;
       state.member.courses = res.saved.courses.length;
-      $("#done-text").textContent = state.member.name + " (" + regNo + "): " + courses.length + " course" +
+      $("#done-text").textContent = state.member.name + " (" + regNo + ", " + school + "): " + courses.length + " course" +
         (courses.length === 1 ? "" : "s") + " saved for " + state.odDate + ". You can log in again any time to update it.";
       show("view-done");
     });
@@ -343,7 +379,7 @@
         if (b.action === "login") return resolve({ ok: true, odDate: "14 Dec 2026 (Mon)", team: { loginId: b.loginId, teamName: "Demo Team", college: "VIT Chennai", members: names.map(function (n) { return { name: n, submitted: !!db[n], courses: db[n] ? db[n].courses.length : 0 }; }) } });
         if (b.pin !== "1234") return resolve({ ok: false, error: "That doesn't match the phone number you registered with. (Demo: 1234)" });
         if (b.action === "member") return resolve({ ok: true, saved: db[b.member] || null });
-        var saved = { regNo: b.regNo, submittedAt: new Date().toLocaleString(), courses: b.courses };
+        var saved = { regNo: b.regNo, school: b.school, submittedAt: new Date().toLocaleString(), courses: b.courses };
         db[b.member] = saved; store("od-demo", db);
         resolve({ ok: true, saved: saved });
       }, 400);

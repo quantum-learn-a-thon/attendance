@@ -33,17 +33,19 @@ const DASH_SESSION_SECONDS = 21600; // 6 h
 const REG = { loginId: 3, password: 4, teamName: 5, college: 6, firstMember: 11, memberWidth: 5, maxMembers: 4 };
 
 const LONG_HEADERS = [
-  'Submitted at (IST)', 'OD date', 'Reg no', 'Student name', 'Team', 'Login ID', 'College',
+  'Submitted at (IST)', 'OD date', 'Reg no', 'Student name', 'School', 'Team', 'Login ID', 'College',
   'Student email', 'Student phone', 'Course #', 'Course type', 'Course code', 'Course name',
   'Slot', 'Faculty name', 'Faculty ID', 'Faculty email', 'Faculty mobile',
 ];
 const L = Object.fromEntries(LONG_HEADERS.map((h, i) => [h, i]));
-const WIDE_BASE = ['Reg no', 'Student name', 'Team', 'College', 'Student email', 'Student phone', 'Submitted at (IST)'];
+const WIDE_BASE = ['Reg no', 'Student name', 'School', 'Team', 'College', 'Student email', 'Student phone', 'Submitted at (IST)'];
 const WIDE_COURSE = ['name', 'code', 'slot', 'type', 'Faculty name', 'Faculty ID', 'Faculty email', 'Faculty mobile'];
 
 // VIT Chennai FFCS slots
 const THEORY_SLOTS = ('A1 B1 C1 D1 E1 F1 G1 TA1 TB1 TC1 TD1 TE1 TF1 TG1 TAA1 TBB1 TCC1 TDD1 S11 S15 ' +
   'A2 B2 C2 D2 E2 F2 G2 TA2 TB2 TC2 TD2 TE2 TF2 TG2 TAA2 TBB2 TCC2 TDD2 S1 S2 S3 S4').split(' ');
+// VIT Chennai schools (the form also allows "Other" with a typed name)
+const SCHOOLS = ['SCOPE', 'SENSE', 'SELECT', 'SMEC', 'SCE', 'SAS', 'SSL', 'VITBS', 'VITSOL', 'VFIT'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const REGNO_RE = /^\d{2}[A-Z]{3}\d{4}$/;
 const CODE_RE = /^[A-Z]{3,5}\d{3,4}[A-Z]?$/;
@@ -124,6 +126,8 @@ function save_(d) {
   if (!pin.ok) return pin;
 
   const regNo = up_(d.regNo).replace(/\s/g, '');
+  const school = school_(d.school);
+  if (!school) return { ok: false, error: 'Choose your school (e.g. SCOPE). If it is not listed, pick Other and type it.' };
   if (!REGNO_RE.test(regNo)) return { ok: false, error: 'Enter a valid VIT register number (e.g. 24BCE1234).' };
   if (!Array.isArray(d.courses) || d.courses.length < 1) return { ok: false, error: 'Add at least one course.' };
   if (d.courses.length > MAX_COURSES) return { ok: false, error: 'At most ' + MAX_COURSES + ' courses.' };
@@ -140,6 +144,7 @@ function save_(d) {
     courses.push(c);
   }
 
+  ensureLong_(); // runs any one-time sheet upgrade before we take the lock
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
@@ -160,7 +165,7 @@ function save_(d) {
     }
     const now = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a');
     const rows = courses.map((c, i) => [
-      now, OD_DATE, regNo, member.name, team.teamName, team.loginId, team.college,
+      now, OD_DATE, regNo, member.name, school, team.teamName, team.loginId, team.college,
       member.email, member.phone, i + 1, c.type, c.code, c.name, c.slot,
       c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone,
     ].map(cell_));
@@ -168,7 +173,7 @@ function save_(d) {
     sh.getRange(start, 1, rows.length, LONG_HEADERS.length).setNumberFormat('@').setValues(rows);
     rebuildWide_(sh);
     SpreadsheetApp.flush();
-    return { ok: true, submittedAt: now, saved: { regNo: regNo, submittedAt: now, courses: courses } };
+    return { ok: true, submittedAt: now, saved: { regNo: regNo, school: school, submittedAt: now, courses: courses } };
   } finally {
     lock.releaseLock();
   }
@@ -290,7 +295,7 @@ function dashData_(d) {
   const sess = dashSession_(d);
   if (!sess) return { ok: false, expired: true, error: 'Session expired. Please log in again.' };
   const F = {
-    submittedAt: 'Submitted at (IST)', regNo: 'Reg no', name: 'Student name', team: 'Team', college: 'College',
+    submittedAt: 'Submitted at (IST)', regNo: 'Reg no', name: 'Student name', school: 'School', team: 'Team', college: 'College',
     email: 'Student email', phone: 'Student phone', courseNo: 'Course #', type: 'Course type', code: 'Course code',
     course: 'Course name', slot: 'Slot', facultyName: 'Faculty name', facultyId: 'Faculty ID',
     facultyEmail: 'Faculty email', facultyPhone: 'Faculty mobile',
@@ -358,7 +363,7 @@ function savedFor_(team) {
     const row = data[r];
     const k = team.members.findIndex(mb => sameStudent_(row, team, mb));
     if (k === -1) continue;
-    out[k] = out[k] || { regNo: row[L['Reg no']], submittedAt: row[L['Submitted at (IST)']], courses: [] };
+    out[k] = out[k] || { regNo: row[L['Reg no']], school: row[L['School']], submittedAt: row[L['Submitted at (IST)']], courses: [] };
     out[k].courses.push({
       type: row[L['Course type']], code: row[L['Course code']], name: row[L['Course name']], slot: row[L['Slot']],
       facultyName: row[L['Faculty name']], facultyId: row[L['Faculty ID']],
@@ -375,8 +380,34 @@ function ensureLong_() {
   if (sh.getLastRow() === 0) {
     sh.getRange(1, 1, 1, LONG_HEADERS.length).setValues([LONG_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
+    return sh;
+  }
+  // Upgrade an older sheet: add the School column right after Student name (existing rows stay blank)
+  const readHead = () => sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+  if (readHead().indexOf('School') === -1) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try {
+      const head = readHead(); // re-check: another request may have just done it
+      if (head.indexOf('School') === -1) {
+        const nameCol = head.indexOf('Student name') + 1;
+        if (nameCol < 1) throw new Error('"' + LONG_SHEET + '" header row is not as expected.');
+        sh.insertColumnAfter(nameCol);
+        sh.getRange(1, nameCol + 1).setValue('School').setFontWeight('bold');
+        SpreadsheetApp.flush();
+        rebuildWide_(sh);
+      }
+    } finally {
+      lock.releaseLock();
+    }
   }
   return sh;
+}
+
+function school_(v) {
+  const s = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+  if (SCHOOLS.indexOf(s.toUpperCase()) !== -1) return s.toUpperCase();
+  return /^[A-Za-z][A-Za-z0-9 &().,'\/-]{1,59}$/.test(s) ? s : '';
 }
 
 // Rebuilds the faculty-format tab (one row per student) from the per-course tab.
@@ -389,7 +420,7 @@ function rebuildWide_(longSheet) {
   data.forEach(row => {
     const k = String(row[L['Student email']] || '').trim().toLowerCase() || (row[L['Login ID']] + '|' + key_(row[L['Student name']]));
     if (!students[k]) {
-      students[k] = { base: [row[L['Reg no']], row[L['Student name']], row[L['Team']], row[L['College']],
+      students[k] = { base: [row[L['Reg no']], row[L['Student name']], row[L['School']], row[L['Team']], row[L['College']],
         row[L['Student email']], row[L['Student phone']], row[L['Submitted at (IST)']]], courses: [] };
       order.push(k);
     }

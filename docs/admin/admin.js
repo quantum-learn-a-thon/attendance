@@ -152,9 +152,10 @@
     r.facultyId = String(r.facultyId || "").toUpperCase();
     r.facultyEmail = String(r.facultyEmail || "").toLowerCase();
     r.code = String(r.code || "").toUpperCase();
+    r.school = String(r.school || "").trim();
     r.slot = String(r.slot || "").toUpperCase();
     r.facKey = r.facultyId || r.facultyEmail || ("?" + r.facultyName);
-    r.hay = [r.regNo, r.name, r.team, r.college, r.email, r.phone, r.code, r.course, r.slot, r.type,
+    r.hay = [r.regNo, r.name, r.school, r.team, r.college, r.email, r.phone, r.code, r.course, r.slot, r.type,
       r.facultyName, r.facultyId, r.facultyEmail, r.facultyPhone].join(" ").toLowerCase();
     return r;
   }
@@ -201,11 +202,13 @@
       return la ? +a.slice(1) - +b.slice(1) : a.localeCompare(b, "en", { numeric: true });
     });
     fillSelect($("#f-slot"), slots.map(function (s) { return [s, s]; }), "All");
+    var schools = uniq(S.rows.map(function (r) { return r.school || "(not given)"; })).sort();
+    fillSelect($("#f-school"), schools.map(function (s) { return [s, s]; }), "All");
   }
 
   function filters() {
     return { q: $("#f-q").value.trim().toLowerCase(), fac: $("#f-faculty").value, code: $("#f-code").value,
-      slot: $("#f-slot").value, type: $("#f-type").value };
+      slot: $("#f-slot").value, type: $("#f-type").value, school: $("#f-school").value };
   }
   function filtered() {
     var f = filters(), words = f.q.split(/\s+/).filter(Boolean);
@@ -214,15 +217,16 @@
       if (f.code && r.code !== f.code) return false;
       if (f.slot && slotParts(r.slot).indexOf(f.slot) === -1) return false;
       if (f.type && r.type !== f.type) return false;
+      if (f.school && (r.school || "(not given)") !== f.school) return false;
       for (var i = 0; i < words.length; i++) if (r.hay.indexOf(words[i]) === -1) return false;
       return true;
     });
   }
-  ["#f-q", "#f-faculty", "#f-code", "#f-slot", "#f-type"].forEach(function (s) {
+  ["#f-q", "#f-faculty", "#f-code", "#f-slot", "#f-type", "#f-school"].forEach(function (s) {
     $(s).addEventListener(s === "#f-q" ? "input" : "change", render);
   });
   $("#f-clear").addEventListener("click", function () {
-    ["#f-q", "#f-faculty", "#f-code", "#f-slot", "#f-type"].forEach(function (s) { $(s).value = ""; });
+    ["#f-q", "#f-faculty", "#f-code", "#f-slot", "#f-type", "#f-school"].forEach(function (s) { $(s).value = ""; });
     render();
   });
 
@@ -304,7 +308,7 @@
         el("button", { class: "btn ghost sm", type: "button", text: "Copy faculty email", onclick: function () { copy(g.email); } })
       ])
     ]);
-    var cols = [["#", null], ["Reg no", "regNo", "mono"], ["Student", "name"], ["Course", "code", "mono"], ["Course name", "course"],
+    var cols = [["#", null], ["Reg no", "regNo", "mono"], ["Student", "name"], ["School", "school"], ["Course", "code", "mono"], ["Course name", "course"],
       ["Slot", "slot", "mono"], ["Type", "type"], ["Team", "team"], ["Student email", "email"]];
     return el("div", { class: "card fac" }, [head, table(cols, rows, true)]);
   }
@@ -313,14 +317,14 @@
     var greet = "Dear " + (g.name || "Sir/Madam") + ",";
     var intro = "The following students took part in " + EVENT_LINE + ". Kindly grant them On-Duty (OD) attendance for your class(es) during the event.";
     var text = greet + "\n\n" + intro + "\n\n" + rows.map(function (r, i) {
-      return (i + 1) + ". " + r.regNo + " - " + r.name + " - " + r.code + " " + r.course + " (" + r.type + ") - Slot " + r.slot;
+      return (i + 1) + ". " + r.regNo + " - " + r.name + (r.school ? " (" + r.school + ")" : "") + " - " + r.code + " " + r.course + " (" + r.type + ") - Slot " + r.slot;
     }).join("\n") + "\n\nThank you.\n";
     var td = 'style="border:1px solid #999;padding:4px 8px;text-align:left"';
     var html = "<p>" + esc(greet) + "</p><p>" + esc(intro) + "</p>" +
       '<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px"><thead><tr>' +
-      ["S.No", "Reg. No.", "Student name", "Course code", "Course name", "Type", "Slot"].map(function (h) { return "<th " + td + ">" + h + "</th>"; }).join("") +
+      ["S.No", "Reg. No.", "Student name", "School", "Course code", "Course name", "Type", "Slot"].map(function (h) { return "<th " + td + ">" + h + "</th>"; }).join("") +
       "</tr></thead><tbody>" + rows.map(function (r, i) {
-        return "<tr>" + [i + 1, r.regNo, r.name, r.code, r.course, r.type, r.slot].map(function (v) { return "<td " + td + ">" + esc(v) + "</td>"; }).join("") + "</tr>";
+        return "<tr>" + [i + 1, r.regNo, r.name, r.school, r.code, r.course, r.type, r.slot].map(function (v) { return "<td " + td + ">" + esc(v) + "</td>"; }).join("") + "</tr>";
       }).join("") + "</tbody></table><p>Thank you.</p>";
     copy(text, html);
   }
@@ -352,7 +356,7 @@
   }
 
   // All entries
-  var ALL_COLS = [["Reg no", "regNo", "mono"], ["Student", "name"], ["Team", "team"], ["College", "college"],
+  var ALL_COLS = [["Reg no", "regNo", "mono"], ["Student", "name"], ["School", "school"], ["Team", "team"], ["College", "college"],
     ["Course", "code", "mono"], ["Course name", "course"], ["Type", "type"], ["Slot", "slot", "mono"],
     ["Faculty", "facultyName"], ["Faculty ID", "facultyId", "mono"], ["Faculty email", "facultyEmail"],
     ["Faculty mobile", "facultyPhone", "mono"], ["Student email", "email"], ["Student phone", "phone", "mono"],
@@ -442,6 +446,12 @@
       var ids = uniq(byEmail[e]);
       if (ids.length > 1) list.push(["Faculty email " + e + " is used with different IDs", ids.join(" / ")]);
     });
+    var noSchool = {};
+    rows.forEach(function (r) { if (!r.school) noSchool[r.email || r.regNo] = r; });
+    Object.keys(noSchool).forEach(function (k) {
+      var r = noSchool[k];
+      list.push([r.name + " (" + r.regNo + ") has no school", "Submitted before the School field was added. Ask them to log in and submit again, or add it in the OD Sheet."]);
+    });
     var byStu = {};
     rows.forEach(function (r) { (byStu[r.email || r.regNo] = byStu[r.email || r.regNo] || []).push(r); });
     Object.keys(byStu).forEach(function (k) {
@@ -473,7 +483,7 @@
   function demoApi(b) {
     return new Promise(function (resolve) {
       setTimeout(function () {
-        if (b.action === "dashLogin") return resolve(b.username === "demo" && b.password === "demo"
+        if (b.action === "dashLogin") return resolve(b.username === "demo" && b.password === "DEMO"
           ? { ok: true, token: "x".repeat(64), role: "coordinator", user: "demo" } : { ok: false, error: "Wrong username or password. (Demo: demo / demo)" });
         if (b.action === "dashLogout") return resolve({ ok: true });
         var F = [["Dr. Ravi Kumar", "51234", "ravi.kumar@vit.ac.in", "9876543210"], ["Dr. Priya S", "52345", "priya.s@vit.ac.in", "9876500001"],
@@ -487,7 +497,7 @@
           C.slice(0, 2 + (i % 3)).forEach(function (c, j) {
             var f = F[c[4]].slice();
             if (i === 4 && c[4] === 0) f[0] = "Ravi Kumar R"; // spelling variant
-            rows.push({ submittedAt: "13 Dec 2026, 0" + (i + 1) + ":1" + j + " PM", regNo: s[0], name: s[1], team: s[2], college: "VIT Chennai",
+            rows.push({ submittedAt: "13 Dec 2026, 0" + (i + 1) + ":1" + j + " PM", regNo: s[0], name: s[1], school: ["SCOPE", "SCOPE", "SENSE", "SCOPE", ""][i], team: s[2], college: "VIT Chennai",
               email: s[1].toLowerCase().replace(/\W+/g, ".") + "@vitstudent.ac.in", phone: "90000000" + i + j, courseNo: String(j + 1),
               type: c[2], code: c[0], course: c[1], slot: c[3], facultyName: f[0], facultyId: f[1], facultyEmail: f[2], facultyPhone: f[3] });
           });

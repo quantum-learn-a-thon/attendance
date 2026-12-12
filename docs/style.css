@@ -150,7 +150,18 @@ input.bad { border-color: #f87171; }
 
 /* Form */
 #od-form { margin-top: 22px; }
-.regcard .field { margin-top: 0; max-width: 360px; }
+.regcard .row .field { margin-top: 0; }
+.regcard .row { gap: 14px 16px; }
+.regcard #school-other-wrap { max-width: 520px; }
+.w-reg { flex: 0 1 240px; }
+select {
+  width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: rgba(2, 4, 12, 0.6); color: var(--text);
+  font: 16px Inter, sans-serif; outline: none; min-width: 0;
+}
+select:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.15); }
+select.bad { border-color: #f87171; }
+option { background: var(--panel-solid); }
 .courses { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 .course { margin: 0; min-width: 0; }
 .course-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; float: left; }
@@ -192,7 +203,7 @@ input.bad { border-color: #f87171; }
 }
 
 @media (max-width: 560px) {
-  .w-code, .w-id, .w-phone { flex: 1 1 100%; }
+  .w-code, .w-id, .w-phone, .w-reg { flex: 1 1 100%; }
   .actions .btn { flex: 1 1 100%; }
   .course-head { flex-wrap: wrap; }
   .course-head .seg { order: 3; width: 100%; }

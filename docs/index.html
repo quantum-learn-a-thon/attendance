@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -106,9 +106,32 @@
 
       <form id="od-form" novalidate>
         <div class="card regcard">
-          <label class="field">
-            <span>Register number</span>
-            <input id="reg-no" autocapitalize="characters" spellcheck="false" placeholder="24BCE1234" maxlength="12" required>
+          <div class="row">
+            <label class="field w-reg">
+              <span>Register number</span>
+              <input id="reg-no" autocapitalize="characters" spellcheck="false" placeholder="24BCE1234" maxlength="12" required>
+            </label>
+            <label class="field grow">
+              <span>School</span>
+              <select id="school" required>
+                <option value="">Choose your school…</option>
+                <option value="SCOPE">SCOPE · School of Computer Science and Engineering</option>
+                <option value="SENSE">SENSE · School of Electronics Engineering</option>
+                <option value="SELECT">SELECT · School of Electrical Engineering</option>
+                <option value="SMEC">SMEC · School of Mechanical Engineering</option>
+                <option value="SCE">SCE · School of Civil Engineering</option>
+                <option value="SAS">SAS · School of Advanced Sciences</option>
+                <option value="SSL">SSL · School of Social Sciences and Languages</option>
+                <option value="VITBS">VITBS · VIT Business School</option>
+                <option value="VITSOL">VITSOL · VIT School of Law</option>
+                <option value="VFIT">VFIT · VIT Fashion Institute of Technology</option>
+                <option value="__other">Other (type it)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field" id="school-other-wrap" hidden>
+            <span>Your school's name</span>
+            <input id="school-other" placeholder="e.g. School of ..." maxlength="60">
           </label>
           <p class="hint small">OD date: <b id="od-date">14 Dec 2026 (Mon)</b>. Add every class you will miss that day.</p>
         </div>
@@ -183,6 +206,6 @@
     </fieldset>
   </template>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
