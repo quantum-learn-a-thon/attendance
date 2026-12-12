@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -74,6 +74,24 @@
       <p class="lead">Who is filling the form? Pick your name.</p>
       <div class="members" id="member-list"></div>
       <p class="hint">Only VIT Chennai students need to fill this. Each member submits separately.</p>
+    </section>
+
+    <!-- VERIFY: last 4 digits of the member's phone -->
+    <section id="view-verify" class="view" hidden>
+      <form id="verify-form" class="card verify" novalidate>
+        <p class="eyebrow" id="verify-meta"></p>
+        <h1 id="verify-name"></h1>
+        <p class="lead">Confirm it's you: enter the <b>last 4 digits</b> of the phone number you registered with.</p>
+        <label class="field">
+          <span>Last 4 digits of your phone</span>
+          <input id="verify-pin" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required>
+        </label>
+        <p class="notice error" id="verify-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" class="btn ghost" data-back>← Team</button>
+          <button type="submit" class="btn primary" id="verify-btn">Continue</button>
+        </div>
+      </form>
     </section>
 
     <!-- FORM -->
@@ -165,6 +183,6 @@
     </fieldset>
   </template>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

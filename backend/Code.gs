@@ -68,6 +68,7 @@ function doPost(e) {
   try {
     const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (d.action === 'login') return json_(login_(d));
+    if (d.action === 'member') return json_(member_(d));
     if (d.action === 'save') return json_(save_(d));
     return json_({ ok: false, error: 'Unknown request.' });
   } catch (err) {
@@ -87,9 +88,21 @@ function login_(d) {
     odDate: OD_DATE,
     team: {
       loginId: team.loginId, teamName: team.teamName, college: team.college,
-      members: team.members.map((mb, i) => ({ name: mb.name, saved: saved[i] || null })),
+      // Only status here; a member's details need their phone digits (member_)
+      members: team.members.map((mb, i) => ({ name: mb.name, submitted: !!saved[i], courses: saved[i] ? saved[i].courses.length : 0 })),
     },
   };
+}
+
+function member_(d) {
+  const auth = auth_(d);
+  if (!auth.ok) return auth;
+  const member = auth.team.members.find(mb => key_(mb.name) === key_(d.member));
+  if (!member) return { ok: false, error: 'Pick your name from the team list.' };
+  const pin = checkPin_(auth.team, member, d.pin);
+  if (!pin.ok) return pin;
+  const idx = auth.team.members.indexOf(member);
+  return { ok: true, saved: savedFor_(auth.team)[idx] || null };
 }
 
 function save_(d) {
@@ -98,6 +111,8 @@ function save_(d) {
   const team = auth.team;
   const member = team.members.find(mb => key_(mb.name) === key_(d.member));
   if (!member) return { ok: false, error: 'Pick your name from the team list.' };
+  const pin = checkPin_(team, member, d.pin);
+  if (!pin.ok) return pin;
 
   const regNo = up_(d.regNo).replace(/\s/g, '');
   if (!REGNO_RE.test(regNo)) return { ok: false, error: 'Enter a valid VIT register number (e.g. 24BCE1234).' };
@@ -180,6 +195,22 @@ function auth_(d) {
   }
   cache.put(failKey, String(fails + 1), 900);
   return { ok: false, error: 'Login ID or password is wrong. Use the credentials from your registration email.' };
+}
+
+// Last 4 digits of the member's registered phone, so teammates can't open each other's form.
+function checkPin_(team, member, pin) {
+  const want = String(member.phone || '').replace(/\D/g, '').slice(-4);
+  if (want.length !== 4) return { ok: false, error: 'No phone number on record for you. Contact a coordinator.' };
+  const cache = CacheService.getScriptCache();
+  const failKey = 'pin:' + team.loginId + ':' + key_(member.name);
+  const fails = Number(cache.get(failKey) || 0);
+  if (fails >= 6) return { ok: false, error: 'Too many wrong attempts. Wait 15 minutes, or contact a coordinator.' };
+  if (String(pin || '').replace(/\D/g, '') !== want) {
+    cache.put(failKey, String(fails + 1), 900);
+    return { ok: false, error: "That doesn't match the phone number you registered with." };
+  }
+  cache.remove(failKey);
+  return { ok: true };
 }
 
 // ─────────────────────────── Validation ───────────────────────────

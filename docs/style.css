@@ -178,6 +178,11 @@ input.bad { border-color: #f87171; }
 .actions.center { justify-content: center; }
 .actions .btn { flex: 0 1 auto; }
 
+/* Verify */
+.verify { max-width: 520px; margin: 0 auto; }
+.verify .lead { font-size: 1rem; }
+#verify-pin { max-width: 200px; font: 600 1.3rem "JetBrains Mono", monospace; letter-spacing: 0.4em; }
+
 /* Done */
 .done { max-width: 640px; margin: 0 auto; text-align: center; }
 .done .lead { margin-inline: auto; }

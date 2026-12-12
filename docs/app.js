@@ -105,7 +105,10 @@
     });
   });
   $$("[data-back]").forEach(function (b) {
-    b.addEventListener("click", function () { renderTeam(); show("view-team"); });
+    b.addEventListener("click", function () {
+      if (state.member) { state.member.pin = null; state.member.saved = null; }
+      renderTeam(); show("view-team");
+    });
   });
 
   // ───────────── team ─────────────
@@ -119,18 +122,45 @@
       var b = document.createElement("button");
       b.type = "button";
       b.className = "member";
-      var n = m.saved ? m.saved.courses.length : 0;
+      var n = m.courses || 0;
       b.innerHTML = '<span class="avatar"></span><span class="member-info"><span class="member-name"></span>' +
         '<span class="status"></span></span><span class="go" aria-hidden="true">→</span>';
       $(".avatar", b).textContent = initials(m.name);
       $(".member-name", b).textContent = m.name;
       var st = $(".status", b);
-      if (m.saved) { st.textContent = "✓ Submitted · " + n + " course" + (n === 1 ? "" : "s") + " · tap to edit"; st.classList.add("ok"); }
+      if (m.submitted) { st.textContent = "✓ Submitted · " + n + " course" + (n === 1 ? "" : "s") + " · tap to edit"; st.classList.add("ok"); }
       else st.textContent = "Not filled yet";
-      b.addEventListener("click", function () { openForm(m); });
+      b.addEventListener("click", function () { openVerify(m); });
       list.appendChild(b);
     });
   }
+
+  // ───────────── verify (last 4 digits of registered phone) ─────────────
+  function openVerify(m) {
+    state.member = m;
+    $("#verify-name").textContent = m.name;
+    $("#verify-meta").textContent = state.team.teamName;
+    $("#verify-pin").value = "";
+    setError($("#verify-error"), "");
+    show("view-verify");
+    $("#verify-pin").focus();
+  }
+
+  $("#verify-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pin = $("#verify-pin").value.replace(/\D/g, "");
+    if (pin.length !== 4) return setError($("#verify-error"), "Enter exactly 4 digits.");
+    var btn = $("#verify-btn");
+    busy(btn, true, "Checking…");
+    api({ action: "member", loginId: state.creds.loginId, password: state.creds.password,
+          member: state.member.name, pin: pin }).then(function (res) {
+      busy(btn, false);
+      if (!res.ok) return setError($("#verify-error"), res.error);
+      state.member.pin = pin;
+      state.member.saved = res.saved;
+      openForm(state.member);
+    });
+  });
 
   // ───────────── form ─────────────
   function openForm(m) {
@@ -291,10 +321,12 @@
     var btn = $("#submit-btn");
     busy(btn, true, "Submitting…");
     api({ action: "save", loginId: state.creds.loginId, password: state.creds.password,
-          member: state.member.name, regNo: regNo, courses: courses }).then(function (res) {
+          member: state.member.name, pin: state.member.pin, regNo: regNo, courses: courses }).then(function (res) {
       busy(btn, false);
       if (!res.ok) return setError(errEl, res.error);
       state.member.saved = res.saved;
+      state.member.submitted = true;
+      state.member.courses = res.saved.courses.length;
       $("#done-text").textContent = state.member.name + " (" + regNo + "): " + courses.length + " course" +
         (courses.length === 1 ? "" : "s") + " saved for " + state.odDate + ". You can log in again any time to update it.";
       show("view-done");
@@ -308,7 +340,9 @@
         var db = load("od-demo") || {};
         if (b.loginId !== "QLT-DEMO01" || b.password !== "ABCD-EFGH-JKLM") return resolve({ ok: false, error: "Login ID or password is wrong. (Demo: QLT-DEMO01 / ABCD-EFGH-JKLM)" });
         var names = ["Asha Raman", "Karthik S", "Meera Nair"];
-        if (b.action === "login") return resolve({ ok: true, odDate: "14 Dec 2026 (Mon)", team: { loginId: b.loginId, teamName: "Demo Team", college: "VIT Chennai", members: names.map(function (n) { return { name: n, saved: db[n] || null }; }) } });
+        if (b.action === "login") return resolve({ ok: true, odDate: "14 Dec 2026 (Mon)", team: { loginId: b.loginId, teamName: "Demo Team", college: "VIT Chennai", members: names.map(function (n) { return { name: n, submitted: !!db[n], courses: db[n] ? db[n].courses.length : 0 }; }) } });
+        if (b.pin !== "1234") return resolve({ ok: false, error: "That doesn't match the phone number you registered with. (Demo: 1234)" });
+        if (b.action === "member") return resolve({ ok: true, saved: db[b.member] || null });
         var saved = { regNo: b.regNo, submittedAt: new Date().toLocaleString(), courses: b.courses };
         db[b.member] = saved; store("od-demo", db);
         resolve({ ok: true, saved: saved });
