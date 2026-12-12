@@ -93,7 +93,7 @@
   // ───────────── login / session ─────────────
   $("#login-form").addEventListener("submit", function (e) {
     e.preventDefault();
-    var u = $("#d-user").value.trim().toLowerCase(), p = $("#d-pw").value.trim();
+    var u = $("#d-user").value.trim().toLowerCase(), p = $("#d-pw").value.trim().toUpperCase().replace(/\s/g, "");
     if (!u || !p) return setError("Enter your username and password.");
     var btn = $("#login-btn"); btn.disabled = true; btn.textContent = "Checking…";
     api({ action: "dashLogin", username: u, password: p }).then(function (res) {
