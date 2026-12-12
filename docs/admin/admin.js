@@ -39,6 +39,7 @@
     a.forEach(function (v) { if (!v) return; c[v] = (c[v] || 0) + 1; if (c[v] > n) { n = c[v]; best = v; } });
     return best;
   }
+  function isVit(college) { return /vit|vellore/i.test(college || ""); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
   function slotParts(s) { return String(s || "").toUpperCase().split("+").filter(Boolean); }
   var MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -253,7 +254,7 @@
     var items = [[students, "students submitted"], [S.rows.length, "class entries"],
       [facultyGroups(S.rows).length, "faculty"], [latest ? latest.replace(/^\d{1,2} \w{3} \d{4}, /, "") : "—", "last submission" + (latest ? " (" + latest.slice(0, 6) + ")" : "")]];
     if (S.people) {
-      var vit = S.people.filter(function (p) { return /vit/i.test(p.college); });
+      var vit = S.people.filter(function (p) { return isVit(p.college); });
       items.splice(1, 0, [vit.filter(function (p) { return !p.submitted; }).length, "VIT students not submitted"]);
     }
     var box = $("#stats"); box.textContent = "";
@@ -408,7 +409,7 @@
   var PEOPLE_COLS = [["#", null], ["Student", "name"], ["Team", "team"], ["College", "college"], ["Email", "email"], ["Phone", "phone", "mono"], ["Status", "submitted"]];
   function renderPending(panel) {
     if (!S.people) return emptyState(panel, "Only coordinators can see this.");
-    var all = S.people.filter(function (p) { return !S.onlyVit || /vit/i.test(p.college); });
+    var all = S.people.filter(function (p) { return !S.onlyVit || isVit(p.college); });
     var pending = all.filter(function (p) { return !p.submitted; });
     var shown = (S.showDone ? all : pending).slice().sort(function (a, b) { return a.team.localeCompare(b.team) || a.name.localeCompare(b.name); });
     var emails = uniq(pending.map(function (p) { return p.email; }));
