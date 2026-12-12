@@ -6,12 +6,12 @@
   var ENDPOINT = "";
 
   var MAX_COURSES = 12;
-  // VIT Chennai FFCS — slots that fall on a MONDAY during the event (8 AM – 4 PM)
+  // VIT Chennai FFCS — every slot on a MONDAY (14 Dec), full day
   var MONDAY = {
     Theory: [["A1", "8:00"], ["F1", "8:55"], ["D1", "9:50"], ["TB1", "10:45"], ["TG1", "11:40"], ["S11", "12:35"],
-             ["A2", "2:00"], ["F2", "2:55"], ["D2", "3:50"]],
+             ["A2", "2:00"], ["F2", "2:55"], ["D2", "3:50"], ["TB2", "4:45"], ["TG2", "5:40"], ["S3", "6:35"]],
     Lab: [["L1", "8:00"], ["L2", "8:50"], ["L3", "9:50"], ["L4", "10:40"], ["L5", "11:40"], ["L6", "12:30"],
-          ["L31", "2:00"], ["L32", "2:50"], ["L33", "3:50"]]
+          ["L31", "2:00"], ["L32", "2:50"], ["L33", "3:50"], ["L34", "4:40"], ["L35", "5:40"], ["L36", "6:30"]]
   };
   var THEORY_SLOTS = ("A1 B1 C1 D1 E1 F1 G1 TA1 TB1 TC1 TD1 TE1 TF1 TG1 TAA1 TBB1 TCC1 TDD1 S11 S15 " +
     "A2 B2 C2 D2 E2 F2 G2 TA2 TB2 TC2 TD2 TE2 TF2 TG2 TAA2 TBB2 TCC2 TDD2 S1 S2 S3 S4").split(" ");
