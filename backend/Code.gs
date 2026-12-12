@@ -81,13 +81,13 @@ function login_(d) {
   const auth = auth_(d);
   if (!auth.ok) return auth;
   const team = auth.team;
-  const saved = savedFor_(team.loginId);
+  const saved = savedFor_(team);
   return {
     ok: true,
     odDate: OD_DATE,
     team: {
       loginId: team.loginId, teamName: team.teamName, college: team.college,
-      members: team.members.map(mb => ({ name: mb.name, saved: saved[key_(mb.name)] || null })),
+      members: team.members.map((mb, i) => ({ name: mb.name, saved: saved[i] || null })),
     },
   };
 }
@@ -124,14 +124,13 @@ function save_(d) {
     // Same register number already used by someone else?
     for (let r = 1; r < data.length; r++) {
       const row = data[r];
-      if (String(row[L['Reg no']]) === regNo &&
-          !(String(row[L['Login ID']]) === team.loginId && key_(row[L['Student name']]) === key_(member.name))) {
+      if (String(row[L['Reg no']]) === regNo && !sameStudent_(row, team, member)) {
         return { ok: false, error: 'Register number ' + regNo + ' was already submitted for ' + row[L['Student name']] + '. Contact a coordinator if this is a mistake.' };
       }
     }
-    // Replace this student's previous entry
+    // Replace this student's previous entry (also one made under old credentials / an old team)
     for (let r = data.length - 1; r >= 1; r--) {
-      if (String(data[r][L['Login ID']]) === team.loginId && key_(data[r][L['Student name']]) === key_(member.name)) {
+      if (sameStudent_(data[r], team, member)) {
         sh.deleteRow(r + 1);
       }
     }
@@ -218,14 +217,23 @@ function checkCourse_(c) {
 }
 
 // ─────────────────────────── Sheets ───────────────────────────
-function savedFor_(loginId) {
+// A row belongs to a student if it has their registered email (unique per person),
+// or — for rows without an email — the same Login ID and name.
+function sameStudent_(row, team, member) {
+  const email = String(member.email || '').trim().toLowerCase();
+  const rowEmail = String(row[L['Student email']] || '').trim().toLowerCase();
+  if (email && rowEmail) return email === rowEmail;
+  return String(row[L['Login ID']]) === team.loginId && key_(row[L['Student name']]) === key_(member.name);
+}
+
+function savedFor_(team) {
   const sh = ensureLong_();
   const data = sh.getDataRange().getDisplayValues();
   const out = {};
   for (let r = 1; r < data.length; r++) {
     const row = data[r];
-    if (row[L['Login ID']] !== loginId) continue;
-    const k = key_(row[L['Student name']]);
+    const k = team.members.findIndex(mb => sameStudent_(row, team, mb));
+    if (k === -1) continue;
     out[k] = out[k] || { regNo: row[L['Reg no']], submittedAt: row[L['Submitted at (IST)']], courses: [] };
     out[k].courses.push({
       type: row[L['Course type']], code: row[L['Course code']], name: row[L['Course name']], slot: row[L['Slot']],
@@ -255,7 +263,7 @@ function rebuildWide_(longSheet) {
   const students = {};
   const order = [];
   data.forEach(row => {
-    const k = row[L['Login ID']] + '|' + key_(row[L['Student name']]);
+    const k = String(row[L['Student email']] || '').trim().toLowerCase() || (row[L['Login ID']] + '|' + key_(row[L['Student name']]));
     if (!students[k]) {
       students[k] = { base: [row[L['Reg no']], row[L['Student name']], row[L['Team']], row[L['College']],
         row[L['Student email']], row[L['Student phone']], row[L['Submitted at (IST)']]], courses: [] };
