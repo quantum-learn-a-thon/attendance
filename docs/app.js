@@ -3,7 +3,7 @@
   "use strict";
 
   // Apps Script web app URL (Deploy → Manage deployments → Web app URL, ends in /exec)
-  var ENDPOINT = "";
+  var ENDPOINT = "https://script.google.com/macros/s/AKfycbz5RbZ3xTUj64pTu2QYBWZNG0NoTpdia8TeczVZhEHybwxBnXWHgy87B0fYJGg8sYtKug/exec";
 
   var MAX_COURSES = 12;
   // VIT Chennai FFCS — every slot on a MONDAY (14 Dec), full day
