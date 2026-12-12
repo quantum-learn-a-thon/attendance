@@ -23,6 +23,12 @@ const WIDE_SHEET = 'OD - by student';
 const LONG_SHEET = 'OD - by course';
 const MAX_COURSES = 12;
 
+// Dashboard logins (coordinators / faculty). username → { role, salt, hash },
+// hash = SHA-256 hex of (salt + password). Roles: 'coordinator' (everything) or
+// 'faculty' (OD entries only). Filled in the private Code.ready.gs, never in git.
+const DASH_USERS = {};
+const DASH_SESSION_SECONDS = 21600; // 6 h
+
 // Registrations layout (same as the registration backend)
 const REG = { loginId: 3, password: 4, teamName: 5, college: 6, firstMember: 11, memberWidth: 5, maxMembers: 4 };
 
@@ -70,6 +76,9 @@ function doPost(e) {
     if (d.action === 'login') return json_(login_(d));
     if (d.action === 'member') return json_(member_(d));
     if (d.action === 'save') return json_(save_(d));
+    if (d.action === 'dashLogin') return json_(dashLogin_(d));
+    if (d.action === 'dashData') return json_(dashData_(d));
+    if (d.action === 'dashLogout') return json_(dashLogout_(d));
     return json_({ ok: false, error: 'Unknown request.' });
   } catch (err) {
     console.error(err);
@@ -245,6 +254,90 @@ function checkCourse_(c) {
   if (!EMAIL_RE.test(c.facultyEmail)) return "enter the faculty's email.";
   if (!/^\d{10}$/.test(c.facultyPhone)) return "enter the faculty's 10-digit mobile number.";
   return '';
+}
+
+// ─────────────────────────── Dashboard ───────────────────────────
+function dashLogin_(d) {
+  const user = String(d.username || '').trim().toLowerCase();
+  const cache = CacheService.getScriptCache();
+  const failKey = 'dfail:' + user.slice(0, 40);
+  const fails = Number(cache.get(failKey) || 0);
+  if (fails >= 8) return { ok: false, error: 'Too many wrong attempts. Wait 15 minutes.' };
+  const acc = Object.prototype.hasOwnProperty.call(DASH_USERS, user) ? DASH_USERS[user] : null;
+  if (!acc || sha_(acc.salt + String(d.password || '').trim()) !== acc.hash) {
+    cache.put(failKey, String(fails + 1), 900);
+    return { ok: false, error: 'Wrong username or password.' };
+  }
+  cache.remove(failKey);
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  cache.put('dtok:' + token, JSON.stringify({ user: user, role: acc.role }), DASH_SESSION_SECONDS);
+  return { ok: true, token: token, user: user, role: acc.role };
+}
+
+function dashSession_(d) {
+  const token = String(d.token || '');
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const s = CacheService.getScriptCache().get('dtok:' + token);
+  return s ? JSON.parse(s) : null;
+}
+
+function dashLogout_(d) {
+  if (dashSession_(d)) CacheService.getScriptCache().remove('dtok:' + d.token);
+  return { ok: true };
+}
+
+function dashData_(d) {
+  const sess = dashSession_(d);
+  if (!sess) return { ok: false, expired: true, error: 'Session expired. Please log in again.' };
+  const F = {
+    submittedAt: 'Submitted at (IST)', regNo: 'Reg no', name: 'Student name', team: 'Team', college: 'College',
+    email: 'Student email', phone: 'Student phone', courseNo: 'Course #', type: 'Course type', code: 'Course code',
+    course: 'Course name', slot: 'Slot', facultyName: 'Faculty name', facultyId: 'Faculty ID',
+    facultyEmail: 'Faculty email', facultyPhone: 'Faculty mobile',
+  };
+  const data = ensureLong_().getDataRange().getDisplayValues().slice(1).filter(r => r.join('').trim());
+  const rows = data.map(r => {
+    const o = {};
+    Object.keys(F).forEach(k => { o[k] = String(r[L[F[k]]] || '').trim(); });
+    return o;
+  });
+  const out = { ok: true, role: sess.role, user: sess.user, odDate: OD_DATE,
+    generatedAt: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, hh:mm:ss a'), rows: rows };
+
+  if (sess.role === 'coordinator') {
+    // Everyone registered, with whether they've submitted OD (matched by email, else Login ID + name)
+    const done = {};
+    data.forEach(r => {
+      const e = String(r[L['Student email']] || '').trim().toLowerCase();
+      if (e) done[e] = true;
+      done[r[L['Login ID']] + '|' + key_(r[L['Student name']])] = true;
+    });
+    const reg = SpreadsheetApp.openById(prop_('REG_ID')).getSheetByName(REG_SHEET).getDataRange().getDisplayValues();
+    const people = [];
+    for (let i = 1; i < reg.length; i++) {
+      const row = reg[i];
+      const loginId = up_(row[REG.loginId - 1]);
+      if (!loginId) continue;
+      for (let m = 0; m < REG.maxMembers; m++) {
+        const c = REG.firstMember - 1 + m * REG.memberWidth;
+        const name = String(row[c] || '').trim();
+        if (!name || name.toUpperCase() === 'NA') continue;
+        const email = String(row[c + 2] || '').trim();
+        people.push({
+          name: name, team: String(row[REG.teamName - 1]).trim(), college: String(row[REG.college - 1]).trim(),
+          phone: String(row[c + 1] || '').trim(), email: email,
+          submitted: !!(done[email.toLowerCase()] || done[loginId + '|' + key_(name)]),
+        });
+      }
+    }
+    out.people = people;
+  }
+  return out;
+}
+
+function sha_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
 }
 
 // ─────────────────────────── Sheets ───────────────────────────

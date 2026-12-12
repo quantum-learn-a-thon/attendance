@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>OD Dashboard · Quantum-Learn-A-Thon</title>
+  <meta name="theme-color" content="#05060f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' rx='6' fill='none' stroke='%2367e8f9' stroke-width='2.5'/%3E%3Cpath d='M10 20v-4M16 20v-8M22 20v-6' stroke='%23a78bfa' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css?v=5">
+  <link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+
+  <header class="top edge-x">
+    <span class="brand"><span class="brand-dot" aria-hidden="true"></span><span>Quantum-Learn-A-Thon</span></span>
+    <span class="top-tag">OD Dashboard · Coordinators &amp; Faculty</span>
+  </header>
+
+  <main class="container-x">
+    <noscript><p class="notice error">This dashboard needs JavaScript.</p></noscript>
+
+    <!-- LOGIN -->
+    <section id="view-login" class="view" hidden>
+      <form id="login-form" class="card login-card" novalidate>
+        <p class="eyebrow">Restricted</p>
+        <h1>OD dashboard</h1>
+        <p class="lead">For event coordinators and faculty only. Students use the <a href="../">OD form</a>.</p>
+        <label class="field"><span>Username</span>
+          <input id="d-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="field"><span>Password</span>
+          <div class="pw">
+            <input id="d-pw" type="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false" required>
+            <button type="button" class="pw-toggle" id="d-pw-toggle" aria-label="Show password">Show</button>
+          </div>
+        </label>
+        <p class="notice error" id="login-error" role="alert" hidden></p>
+        <button class="btn primary block" type="submit" id="login-btn">Log in</button>
+      </form>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="view-dash" class="view" hidden>
+      <div class="bar">
+        <div>
+          <p class="eyebrow" id="dash-meta"></p>
+          <h1>OD dashboard</h1>
+        </div>
+        <div class="bar-actions">
+          <button class="btn ghost" type="button" id="refresh-btn">↻ Refresh</button>
+          <button class="btn ghost" type="button" id="logout-btn">Log out</button>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button role="tab" data-tab="faculty" aria-selected="true">By faculty</button>
+        <button role="tab" data-tab="all" aria-selected="false">All entries</button>
+        <button role="tab" data-tab="pending" aria-selected="false" data-coord hidden>Not submitted</button>
+        <button role="tab" data-tab="checks" aria-selected="false">Data checks <span class="badge" id="checks-badge" hidden></span></button>
+      </nav>
+
+      <div class="filters card" id="filters">
+        <label class="field f-search"><span>Search</span>
+          <input id="f-q" type="search" placeholder="Name, reg no, team, faculty, email…" autocomplete="off"></label>
+        <label class="field f-sel"><span>Faculty</span><select id="f-faculty"></select></label>
+        <label class="field f-sel"><span>Course</span><select id="f-code"></select></label>
+        <label class="field f-sm"><span>Slot</span><select id="f-slot"></select></label>
+        <label class="field f-sm"><span>Type</span>
+          <select id="f-type"><option value="">All</option><option>Theory</option><option>Lab</option></select></label>
+        <button type="button" class="btn ghost f-clear" id="f-clear">Clear</button>
+      </div>
+
+      <div id="panel"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="foot container-x">
+    <span>SCOPE × TRC · VIT Chennai</span>
+    <span>Data refreshes every 2 minutes, or press ↻ Refresh.</span>
+  </footer>
+
+  <script src="admin.js?v=1"></script>
+</body>
+</html>
