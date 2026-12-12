@@ -1,0 +1,291 @@
+/**
+ * Quantum-Learn-A-Thon — OD (attendance) backend.
+ *
+ * A SEPARATE Apps Script project from the registration backend. It reads team
+ * logins live from the "Registrations" tab (so new teams / changed credentials
+ * work automatically) and writes OD details to two tabs in the same Sheet:
+ *   "OD - by student" : one row per student, in the faculty's format
+ *                       (Reg no, Course 1 name/code/slot/faculty..., Course 2 ...)
+ *   "OD - by course"  : one row per course (filter by faculty / slot)
+ *
+ * Setup (once): paste the Sheet's URL into SHEET_URL, run setup(), then
+ * Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+ */
+
+const SHEET_URL = 'PASTE_THE_GOOGLE_SHEET_URL_HERE';
+
+const OD_DATE = '14 Dec 2026 (Mon)';
+const REG_SHEET = 'Registrations';
+const WIDE_SHEET = 'OD - by student';
+const LONG_SHEET = 'OD - by course';
+const MAX_COURSES = 12;
+
+// Registrations layout (same as the registration backend)
+const REG = { loginId: 3, password: 4, teamName: 5, college: 6, firstMember: 11, memberWidth: 5, maxMembers: 4 };
+
+const LONG_HEADERS = [
+  'Submitted at (IST)', 'OD date', 'Reg no', 'Student name', 'Team', 'Login ID', 'College',
+  'Student email', 'Student phone', 'Course #', 'Course type', 'Course code', 'Course name',
+  'Slot', 'Faculty name', 'Faculty ID', 'Faculty email', 'Faculty mobile',
+];
+const L = Object.fromEntries(LONG_HEADERS.map((h, i) => [h, i]));
+const WIDE_BASE = ['Reg no', 'Student name', 'Team', 'College', 'Student email', 'Student phone', 'Submitted at (IST)'];
+const WIDE_COURSE = ['name', 'code', 'slot', 'type', 'Faculty name', 'Faculty ID', 'Faculty email', 'Faculty mobile'];
+
+// VIT Chennai FFCS slots
+const THEORY_SLOTS = ('A1 B1 C1 D1 E1 F1 G1 TA1 TB1 TC1 TD1 TE1 TF1 TG1 TAA1 TBB1 TCC1 TDD1 S11 S15 ' +
+  'A2 B2 C2 D2 E2 F2 G2 TA2 TB2 TC2 TD2 TE2 TF2 TG2 TAA2 TBB2 TCC2 TDD2 S1 S2 S3 S4').split(' ');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const REGNO_RE = /^\d{2}[A-Z]{3}\d{4}$/;
+const CODE_RE = /^[A-Z]{3,5}\d{3,4}[A-Z]?$/;
+const FACID_RE = /^[A-Z0-9]{3,12}$/;
+
+// ─────────────────────────── Setup ───────────────────────────
+function setup() {
+  const m = SHEET_URL.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (!m) throw new Error('Paste the Google Sheet URL into SHEET_URL first.');
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', m[1]);
+  const ss = ss_();
+  if (!ss.getSheetByName(REG_SHEET)) throw new Error('No "' + REG_SHEET + '" tab in that Sheet.');
+  ensureLong_();
+  rebuildWide_();
+  Logger.log('Ready. Sheet: %s — tabs "%s" and "%s".', ss.getName(), WIDE_SHEET, LONG_SHEET);
+}
+
+// ─────────────────────────── Web app ───────────────────────────
+function doGet() {
+  return json_({ ok: true, service: 'Quantum-Learn-A-Thon OD' });
+}
+
+function doPost(e) {
+  try {
+    const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (d.action === 'login') return json_(login_(d));
+    if (d.action === 'save') return json_(save_(d));
+    return json_({ ok: false, error: 'Unknown request.' });
+  } catch (err) {
+    console.error(err);
+    return json_({ ok: false, error: 'Something went wrong on our side. Please try again, or contact a coordinator.' });
+  }
+}
+
+// ─────────────────────────── Actions ───────────────────────────
+function login_(d) {
+  const auth = auth_(d);
+  if (!auth.ok) return auth;
+  const team = auth.team;
+  const saved = savedFor_(team.loginId);
+  return {
+    ok: true,
+    odDate: OD_DATE,
+    team: {
+      loginId: team.loginId, teamName: team.teamName, college: team.college,
+      members: team.members.map(mb => ({ name: mb.name, saved: saved[key_(mb.name)] || null })),
+    },
+  };
+}
+
+function save_(d) {
+  const auth = auth_(d);
+  if (!auth.ok) return auth;
+  const team = auth.team;
+  const member = team.members.find(mb => key_(mb.name) === key_(d.member));
+  if (!member) return { ok: false, error: 'Pick your name from the team list.' };
+
+  const regNo = up_(d.regNo).replace(/\s/g, '');
+  if (!REGNO_RE.test(regNo)) return { ok: false, error: 'Enter a valid VIT register number (e.g. 24BCE1234).' };
+  if (!Array.isArray(d.courses) || d.courses.length < 1) return { ok: false, error: 'Add at least one course.' };
+  if (d.courses.length > MAX_COURSES) return { ok: false, error: 'At most ' + MAX_COURSES + ' courses.' };
+
+  const courses = [];
+  const seen = {};
+  for (let i = 0; i < d.courses.length; i++) {
+    const c = clean_(d.courses[i]);
+    const err = checkCourse_(c);
+    if (err) return { ok: false, error: 'Course ' + (i + 1) + ': ' + err };
+    const k = c.code + '|' + c.slot;
+    if (seen[k]) return { ok: false, error: 'Course ' + (i + 1) + ' is a duplicate of course ' + seen[k] + '.' };
+    seen[k] = i + 1;
+    courses.push(c);
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const sh = ensureLong_();
+    const data = sh.getDataRange().getValues();
+    // Same register number already used by someone else?
+    for (let r = 1; r < data.length; r++) {
+      const row = data[r];
+      if (String(row[L['Reg no']]) === regNo &&
+          !(String(row[L['Login ID']]) === team.loginId && key_(row[L['Student name']]) === key_(member.name))) {
+        return { ok: false, error: 'Register number ' + regNo + ' was already submitted for ' + row[L['Student name']] + '. Contact a coordinator if this is a mistake.' };
+      }
+    }
+    // Replace this student's previous entry
+    for (let r = data.length - 1; r >= 1; r--) {
+      if (String(data[r][L['Login ID']]) === team.loginId && key_(data[r][L['Student name']]) === key_(member.name)) {
+        sh.deleteRow(r + 1);
+      }
+    }
+    const now = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a');
+    const rows = courses.map((c, i) => [
+      now, OD_DATE, regNo, member.name, team.teamName, team.loginId, team.college,
+      member.email, member.phone, i + 1, c.type, c.code, c.name, c.slot,
+      c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone,
+    ].map(cell_));
+    const start = sh.getLastRow() + 1;
+    sh.getRange(start, 1, rows.length, LONG_HEADERS.length).setNumberFormat('@').setValues(rows);
+    rebuildWide_(sh);
+    SpreadsheetApp.flush();
+    return { ok: true, submittedAt: now, saved: { regNo: regNo, submittedAt: now, courses: courses } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ─────────────────────────── Auth ───────────────────────────
+function auth_(d) {
+  const loginId = up_(d.loginId).replace(/\s/g, '');
+  const password = up_(d.password).replace(/\s/g, '');
+  if (!loginId || !password) return { ok: false, error: 'Enter your team Login ID and password.' };
+
+  const cache = CacheService.getScriptCache();
+  const failKey = 'fail:' + loginId;
+  const fails = Number(cache.get(failKey) || 0);
+  if (fails >= 8) return { ok: false, error: 'Too many wrong attempts. Wait 15 minutes, or contact a coordinator.' };
+
+  const reg = ss_().getSheetByName(REG_SHEET);
+  const values = reg.getDataRange().getDisplayValues();
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    if (up_(row[REG.loginId - 1]) !== loginId) continue;
+    if (up_(row[REG.password - 1]).replace(/\s/g, '') !== password) break;
+    cache.remove(failKey);
+    const members = [];
+    for (let m = 0; m < REG.maxMembers; m++) {
+      const c = REG.firstMember - 1 + m * REG.memberWidth;
+      const name = String(row[c] || '').trim();
+      if (name && name.toUpperCase() !== 'NA') {
+        members.push({ name: name, phone: String(row[c + 1] || '').trim(), email: String(row[c + 2] || '').trim() });
+      }
+    }
+    return { ok: true, team: { loginId: loginId, teamName: String(row[REG.teamName - 1]).trim(), college: String(row[REG.college - 1]).trim(), members: members } };
+  }
+  cache.put(failKey, String(fails + 1), 900);
+  return { ok: false, error: 'Login ID or password is wrong. Use the credentials from your registration email.' };
+}
+
+// ─────────────────────────── Validation ───────────────────────────
+function clean_(c) {
+  c = c || {};
+  return {
+    type: c.type === 'Lab' ? 'Lab' : (c.type === 'Theory' ? 'Theory' : ''),
+    code: up_(c.code).replace(/\s/g, ''),
+    name: String(c.name || '').trim().replace(/\s+/g, ' '),
+    slot: up_(c.slot).replace(/\s/g, ''),
+    facultyName: String(c.facultyName || '').trim().replace(/\s+/g, ' '),
+    facultyId: up_(c.facultyId).replace(/\s/g, ''),
+    facultyEmail: String(c.facultyEmail || '').trim().toLowerCase(),
+    facultyPhone: String(c.facultyPhone || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''),
+  };
+}
+
+function checkCourse_(c) {
+  if (!c.type) return 'choose Theory or Lab.';
+  if (!CODE_RE.test(c.code)) return 'enter a valid course code (e.g. BCSE202L).';
+  if (c.name.length < 2 || c.name.length > 120) return 'enter the course name.';
+  const parts = c.slot.split('+').filter(String);
+  if (!parts.length) return 'pick or type the slot.';
+  for (const p of parts) {
+    const ok = c.type === 'Lab'
+      ? /^L([1-9]|[1-5]\d|60)$/.test(p)
+      : THEORY_SLOTS.indexOf(p) !== -1;
+    if (!ok) return '"' + p + '" is not a valid ' + c.type.toLowerCase() + ' slot.';
+  }
+  if (c.facultyName.length < 2 || c.facultyName.length > 80) return "enter the faculty's name.";
+  if (!FACID_RE.test(c.facultyId)) return "enter the faculty's employee ID.";
+  if (!EMAIL_RE.test(c.facultyEmail)) return "enter the faculty's email.";
+  if (!/^\d{10}$/.test(c.facultyPhone)) return "enter the faculty's 10-digit mobile number.";
+  return '';
+}
+
+// ─────────────────────────── Sheets ───────────────────────────
+function savedFor_(loginId) {
+  const sh = ensureLong_();
+  const data = sh.getDataRange().getDisplayValues();
+  const out = {};
+  for (let r = 1; r < data.length; r++) {
+    const row = data[r];
+    if (row[L['Login ID']] !== loginId) continue;
+    const k = key_(row[L['Student name']]);
+    out[k] = out[k] || { regNo: row[L['Reg no']], submittedAt: row[L['Submitted at (IST)']], courses: [] };
+    out[k].courses.push({
+      type: row[L['Course type']], code: row[L['Course code']], name: row[L['Course name']], slot: row[L['Slot']],
+      facultyName: row[L['Faculty name']], facultyId: row[L['Faculty ID']],
+      facultyEmail: row[L['Faculty email']], facultyPhone: row[L['Faculty mobile']],
+    });
+  }
+  return out;
+}
+
+function ensureLong_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName(LONG_SHEET);
+  if (!sh) sh = ss.insertSheet(LONG_SHEET);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, LONG_HEADERS.length).setValues([LONG_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// Rebuilds the faculty-format tab (one row per student) from the per-course tab.
+function rebuildWide_(longSheet) {
+  const ss = ss_();
+  const long = longSheet || ensureLong_();
+  const data = long.getDataRange().getDisplayValues().slice(1);
+  const students = {};
+  const order = [];
+  data.forEach(row => {
+    const k = row[L['Login ID']] + '|' + key_(row[L['Student name']]);
+    if (!students[k]) {
+      students[k] = { base: [row[L['Reg no']], row[L['Student name']], row[L['Team']], row[L['College']],
+        row[L['Student email']], row[L['Student phone']], row[L['Submitted at (IST)']]], courses: [] };
+      order.push(k);
+    }
+    students[k].courses.push([row[L['Course name']], row[L['Course code']], row[L['Slot']], row[L['Course type']],
+      row[L['Faculty name']], row[L['Faculty ID']], row[L['Faculty email']], row[L['Faculty mobile']]]);
+  });
+  const maxC = Math.max(1, ...order.map(k => students[k].courses.length));
+  const headers = WIDE_BASE.slice();
+  for (let i = 1; i <= maxC; i++) {
+    WIDE_COURSE.forEach(f => headers.push(/^[a-z]/.test(f) ? 'Course ' + i + ' ' + f : f + ' ' + i));
+  }
+  const rows = order.map(k => {
+    const s = students[k];
+    const row = s.base.slice();
+    for (let i = 0; i < maxC; i++) row.push(...(s.courses[i] || WIDE_COURSE.map(() => '')));
+    return row.map(cell_);
+  }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+
+  let sh = ss.getSheetByName(WIDE_SHEET);
+  if (!sh) sh = ss.insertSheet(WIDE_SHEET, 0);
+  sh.clear();
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(2);
+  if (rows.length) sh.getRange(2, 1, rows.length, headers.length).setNumberFormat('@').setValues(rows);
+}
+
+// ─────────────────────────── Helpers ───────────────────────────
+function ss_() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('Run setup() first.');
+  return SpreadsheetApp.openById(id);
+}
+function up_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+function key_(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase(); }
+// Stop user text being read as a formula
+function cell_(v) { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }

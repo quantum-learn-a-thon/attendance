@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OD Attendance · Quantum-Learn-A-Thon</title>
+  <meta name="description" content="On-Duty (OD) attendance form for VIT Chennai students taking part in Quantum-Learn-A-Thon, 14 Dec 2026.">
+  <meta name="theme-color" content="#05060f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='5' fill='%2367e8f9'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5' fill='none' stroke='%23a78bfa' stroke-width='2'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5' fill='none' stroke='%2367e8f9' stroke-width='2' transform='rotate(60 16 16)'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5' fill='none' stroke='%23a78bfa' stroke-width='2' transform='rotate(120 16 16)'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+
+  <header class="top edge-x">
+    <a class="brand" href="https://quantum-learn-a-thon.github.io/">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Quantum-Learn-A-Thon</span>
+    </a>
+    <span class="top-tag">OD Attendance · VIT Chennai</span>
+  </header>
+
+  <main class="container-x">
+    <noscript><p class="notice error">This form needs JavaScript. Please enable it and reload.</p></noscript>
+
+    <!-- LOGIN -->
+    <section id="view-login" class="view" hidden>
+      <div class="split">
+        <div class="intro">
+          <p class="eyebrow">On-Duty (OD) request</p>
+          <h1>Get your OD for<br><span class="grad">Monday, 14 Dec 2026</span></h1>
+          <p class="lead">For <strong>VIT Chennai students</strong> taking part in Round 1. Log in with your team credentials, pick your name, and list the classes you will miss with each course's faculty details.</p>
+          <ol class="steps">
+            <li><span>1</span><div><b>Log in</b> with the team Login ID and password from your registration email. One login per team.</div></li>
+            <li><span>2</span><div><b>Pick your name.</b> Every member fills their own form.</div></li>
+            <li><span>3</span><div><b>Add each class</b> you miss on 14 Dec: course, slot (FFCS) and faculty details. Use <b>+ Add course</b> for more.</div></li>
+            <li><span>4</span><div><b>Submit.</b> You can log in again and update it; your new submission replaces the old one.</div></li>
+          </ol>
+          <p class="hint">Faculty details are on VTOP → Academics → Time Table.</p>
+        </div>
+
+        <form id="login-form" class="card login" novalidate>
+          <h2>Team login</h2>
+          <label class="field">
+            <span>Login ID</span>
+            <input id="login-id" name="loginId" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="QLT-XXXXXX" required>
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <div class="pw">
+              <input id="login-pw" name="password" type="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required>
+              <button type="button" class="pw-toggle" aria-label="Show password" data-toggle-pw>Show</button>
+            </div>
+          </label>
+          <p class="notice error" id="login-error" role="alert" hidden></p>
+          <button class="btn primary block" type="submit" id="login-btn">Log in</button>
+          <p class="hint small">Can't find your credentials? Search your inbox (and Spam) for "Quantum-Learn-A-Thon", or contact a coordinator.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- TEAM: pick a member -->
+    <section id="view-team" class="view" hidden>
+      <div class="bar">
+        <div>
+          <p class="eyebrow" id="team-meta"></p>
+          <h1 id="team-name"></h1>
+        </div>
+        <button class="btn ghost" type="button" data-logout>Log out</button>
+      </div>
+      <p class="lead">Who is filling the form? Pick your name.</p>
+      <div class="members" id="member-list"></div>
+      <p class="hint">Only VIT Chennai students need to fill this. Each member submits separately.</p>
+    </section>
+
+    <!-- FORM -->
+    <section id="view-form" class="view" hidden>
+      <div class="bar">
+        <div>
+          <p class="eyebrow" id="form-meta"></p>
+          <h1 id="form-name"></h1>
+        </div>
+        <button class="btn ghost" type="button" data-back>← Team</button>
+      </div>
+
+      <form id="od-form" novalidate>
+        <div class="card regcard">
+          <label class="field">
+            <span>Register number</span>
+            <input id="reg-no" autocapitalize="characters" spellcheck="false" placeholder="24BCE1234" maxlength="12" required>
+          </label>
+          <p class="hint small">OD date: <b id="od-date">14 Dec 2026 (Mon)</b>. Add every class you will miss that day.</p>
+        </div>
+
+        <div id="course-list" class="courses"></div>
+
+        <button type="button" class="btn add" id="add-course">+ Add course</button>
+
+        <p class="notice error" id="form-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" class="btn ghost" data-back>Cancel</button>
+          <button type="submit" class="btn primary" id="submit-btn">Submit OD details</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- DONE -->
+    <section id="view-done" class="view" hidden>
+      <div class="card done">
+        <div class="tick" aria-hidden="true">✓</div>
+        <h1>Submitted</h1>
+        <p class="lead" id="done-text"></p>
+        <div class="actions center">
+          <button class="btn primary" type="button" data-back>Back to team</button>
+          <button class="btn ghost" type="button" data-logout>Log out</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot container-x">
+    <span>SCOPE × TRC · VIT Chennai</span>
+    <a href="https://quantum-learn-a-thon.github.io/#contact">Need help? Contact a coordinator</a>
+  </footer>
+
+  <template id="course-tpl">
+    <fieldset class="card course">
+      <legend class="course-head">
+        <span class="course-no">Course 1</span>
+        <span class="seg" role="radiogroup" aria-label="Course type">
+          <label><input type="radio" value="Theory" checked><span>Theory</span></label>
+          <label><input type="radio" value="Lab"><span>Lab</span></label>
+        </span>
+        <button type="button" class="icon-btn" data-remove aria-label="Remove this course">✕</button>
+      </legend>
+
+      <div class="row">
+        <label class="field w-code"><span>Course code</span>
+          <input data-f="code" autocapitalize="characters" spellcheck="false" placeholder="BCSE202L" maxlength="10"></label>
+        <label class="field grow"><span>Course name</span>
+          <input data-f="name" placeholder="Data Structures and Algorithms" maxlength="120"></label>
+      </div>
+
+      <div class="field">
+        <span>Slot <em class="slot-hint">tap the slot(s) you miss on Monday</em></span>
+        <div class="chips" data-chips></div>
+        <input data-f="slot" autocapitalize="characters" spellcheck="false" placeholder="e.g. A1  or  L1+L2" maxlength="40">
+      </div>
+
+      <div class="row">
+        <label class="field grow"><span>Faculty name</span>
+          <input data-f="facultyName" placeholder="Dr. Name" maxlength="80"></label>
+        <label class="field w-id"><span>Faculty ID</span>
+          <input data-f="facultyId" autocapitalize="characters" spellcheck="false" placeholder="51234" maxlength="12"></label>
+      </div>
+      <div class="row">
+        <label class="field grow"><span>Faculty email</span>
+          <input data-f="facultyEmail" type="email" inputmode="email" spellcheck="false" placeholder="name@vit.ac.in" maxlength="120"></label>
+        <label class="field w-phone"><span>Faculty mobile</span>
+          <input data-f="facultyPhone" type="tel" inputmode="numeric" placeholder="10-digit number" maxlength="14"></label>
+      </div>
+    </fieldset>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
