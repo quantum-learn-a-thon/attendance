@@ -86,6 +86,7 @@ function doPost(e) {
     if (d.action === 'login') return json_(login_(d));
     if (d.action === 'member') return json_(member_(d));
     if (d.action === 'save') return json_(save_(d));
+    if (d.action === 'ocSave') return json_(ocSave_(d));
     if (d.action === 'dashLogin') return json_(dashLogin_(d));
     if (d.action === 'dashData') return json_(dashData_(d));
     if (d.action === 'dashLogout') return json_(dashLogout_(d));
@@ -186,6 +187,64 @@ function save_(d) {
     SpreadsheetApp.flush();
     return { ok: true, submittedAt: now, saved: { regNo: regNo, school: school, submittedAt: now, courses: courses.map(c => c.sts
       ? Object.assign({}, c, { facultyName: '', facultyId: '', facultyEmail: '', facultyPhone: '' }) : c) } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Organising-committee members have no team: a coordinator adds their OD directly.
+// Stored like a student entry with Team "Organising Committee" and Login ID "OC";
+// sending the same reg no again replaces that member's previous entry.
+const OC_TEAM = 'Organising Committee';
+const OC_LOGIN = 'OC';
+function ocSave_(d) {
+  if (!coord_(d)) return { ok: false, error: 'Coordinator login required.' };
+  const name = String(d.name || '').trim().replace(/\s+/g, ' ');
+  const regNo = up_(d.regNo).replace(/\s/g, '');
+  const school = school_(d.school);
+  const email = String(d.email || '').trim().toLowerCase();
+  const phone = String(d.phone || '').replace(/\D/g, '');
+  if (name.length < 2) return { ok: false, error: 'Enter the name.' };
+  if (!REGNO_RE.test(regNo)) return { ok: false, error: 'Invalid register number.' };
+  if (!school) return { ok: false, error: 'Invalid school.' };
+  if (email && !EMAIL_RE.test(email)) return { ok: false, error: 'Invalid email.' };
+  if (!Array.isArray(d.courses) || d.courses.length < 1 || d.courses.length > MAX_COURSES) return { ok: false, error: 'Give 1-' + MAX_COURSES + ' courses.' };
+  const courses = [];
+  const seen = {};
+  for (let i = 0; i < d.courses.length; i++) {
+    const c = clean_(d.courses[i]);
+    const err = checkCourse_(c);
+    if (err) return { ok: false, error: 'Course ' + (i + 1) + ': ' + err };
+    const k = c.code + '|' + c.slot;
+    if (seen[k]) return { ok: false, error: 'Course ' + (i + 1) + ' is a duplicate of course ' + seen[k] + '.' };
+    seen[k] = i + 1;
+    courses.push(c);
+  }
+  ensureLong_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const sh = ensureLong_();
+    const data = sh.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      if (String(data[r][L['Reg no']]) === regNo && String(data[r][L['Login ID']]) !== OC_LOGIN) {
+        return { ok: false, error: 'Register number ' + regNo + ' was already submitted for ' + data[r][L['Student name']] + ' (team ' + data[r][L['Team']] + ').' };
+      }
+    }
+    let replaced = 0;
+    for (let r = data.length - 1; r >= 1; r--) {
+      if (String(data[r][L['Login ID']]) === OC_LOGIN && String(data[r][L['Reg no']]) === regNo) { sh.deleteRow(r + 1); replaced++; }
+    }
+    const now = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a');
+    const rows = courses.map((c, i) => [
+      now, OD_DATE, regNo, name, school, OC_TEAM, OC_LOGIN, 'VIT Chennai',
+      email, phone, i + 1, c.type, c.code, c.name, c.slot,
+      c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone || NO_PHONE, c.sts ? c.classNo : '',
+    ].map(cell_));
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, LONG_HEADERS.length).setNumberFormat('@').setValues(rows);
+    rebuildWide_(sh);
+    SpreadsheetApp.flush();
+    return { ok: true, submittedAt: now, courses: courses.length, replaced: replaced };
   } finally {
     lock.releaseLock();
   }
