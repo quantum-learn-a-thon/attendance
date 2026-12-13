@@ -76,6 +76,7 @@
       state.creds = creds;
       state.team = res.team;
       state.odDate = res.odDate || state.odDate;
+      state.readOnly = !!res.readOnly || VIEW_ONLY;
       store("od-creds", creds);
       renderTeam();
       show("view-team");
@@ -130,8 +131,8 @@
       $(".avatar", b).textContent = initials(m.name);
       $(".member-name", b).textContent = m.name;
       var st = $(".status", b);
-      if (m.submitted) { st.textContent = "✓ Submitted · " + n + " course" + (n === 1 ? "" : "s") + " · tap to edit"; st.classList.add("ok"); }
-      else st.textContent = "Not filled yet";
+      if (m.submitted) { st.textContent = "✓ Submitted · " + n + " course" + (n === 1 ? "" : "s") + (state.readOnly ? " · tap to view" : " · tap to edit"); st.classList.add("ok"); }
+      else st.textContent = state.readOnly ? "No OD entry on record" : "Not filled yet";
       b.addEventListener("click", function () { openVerify(m); });
       list.appendChild(b);
     });
@@ -160,9 +161,56 @@
       if (!res.ok) return setError($("#verify-error"), res.error);
       state.member.pin = pin;
       state.member.saved = res.saved;
-      openForm(state.member);
+      if (state.readOnly) openReview(state.member); else openForm(state.member);
     });
   });
+
+  // ───────────── review (view-only) ─────────────
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function facts(pairs, cls) {
+    var dl = el("dl", cls);
+    pairs.forEach(function (p) {
+      if (!p[1]) return;
+      var d = el("div");
+      d.appendChild(el("dt", null, p[0]));
+      d.appendChild(el("dd", null, p[1]));
+      dl.appendChild(d);
+    });
+    return dl;
+  }
+  function openReview(m) {
+    $("#review-name").textContent = m.name;
+    $("#review-meta").textContent = state.team.teamName + " · OD for " + state.odDate;
+    var body = $("#review-body");
+    body.textContent = "";
+    var sv = m.saved;
+    if (!sv || !sv.courses || !sv.courses.length) {
+      body.appendChild(el("p", "lead rv-empty", "We have no OD entry on record for you. If you need OD for " + state.odDate + ", contact a coordinator."));
+      show("view-review");
+      return;
+    }
+    body.appendChild(facts([["Register number", sv.regNo], ["School", sv.school], ["Submitted at", sv.submittedAt],
+      ["Courses", String(sv.courses.length)]], "review-facts"));
+    var list = el("div", "rv-list");
+    sv.courses.forEach(function (c, i) {
+      var card = el("div", "card rv-course");
+      var h = el("h3", null, "Course " + (i + 1) + " · " + (c.code || "") + " " + (c.name || ""));
+      h.appendChild(el("small", null, (c.type || "") + " · " + (c.slot || "")));
+      card.appendChild(h);
+      card.appendChild(c.sts
+        ? facts([["Course type", "STS"], ["STS trainer", c.sts], ["Block & room", c.classNo]], "rv-row")
+        : facts([["Faculty name", c.facultyName], ["Faculty ID", c.facultyId], ["Faculty email", c.facultyEmail],
+                 ["Faculty mobile", c.facultyPhone || "Not given"]], "rv-row"));
+      list.appendChild(card);
+    });
+    body.appendChild(list);
+    show("view-review");
+  }
 
   // ───────────── form ─────────────
   function openForm(m) {
@@ -434,8 +482,11 @@
 
   // ───────────── start ─────────────
   document.documentElement.classList.remove("no-js");
-  var CLOSED = true; // OD form closed for participants; the backend and dashboard keep running
+  // CLOSED: participants only see the "closed" page. VIEW_ONLY: they can log in and check their entry, not edit it.
+  var CLOSED = false;
+  var VIEW_ONLY = true;
   if (CLOSED) { store("od-creds", null); show("view-closed"); return; }
+  if (VIEW_ONLY) { $("#view-only-note").hidden = false; }
   var saved = load("od-creds");
   if (saved && saved.loginId) { show("view-login"); doLogin(saved, true); }
   else show("view-login");

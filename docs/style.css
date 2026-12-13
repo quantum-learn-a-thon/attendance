@@ -213,3 +213,17 @@ option { background: var(--panel-solid); }
   .seg label { flex: 1; text-align: center; }
   .bar .btn { width: 100%; }
 }
+
+/* View-only mode */
+.notice.info { background: rgba(103, 232, 249, 0.08); color: #cffafe; border: 1px solid rgba(103, 232, 249, 0.3); margin: 0 0 16px; }
+#view-review > .notice.info { margin: 0 0 20px; }
+.review-facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 18px; }
+.review-facts div { min-width: 0; }
+.review-facts dt, .rv-row dt { color: var(--dim); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.review-facts dd, .rv-row dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.rv-list { display: flex; flex-direction: column; gap: 14px; }
+.rv-course h3 { margin: 0 0 12px; font-size: 1rem; overflow-wrap: anywhere; }
+.rv-course h3 small { color: var(--dim); font-weight: 500; margin-left: 6px; }
+.rv-row { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; }
+.rv-row div { min-width: 0; flex: 0 1 auto; }
+.rv-empty { margin: 0; }

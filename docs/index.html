@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -55,6 +55,7 @@
         </div>
 
         <form id="login-form" class="card login" novalidate>
+          <p class="notice info" id="view-only-note" hidden>OD submissions are closed. Log in to <b>check</b> the details we have on record. If anything is wrong, contact a coordinator.</p>
           <h2>Team login</h2>
           <label class="field">
             <span>Login ID</span>
@@ -160,6 +161,23 @@
       </form>
     </section>
 
+    <!-- REVIEW (view-only mode: submissions closed) -->
+    <section id="view-review" class="view" hidden>
+      <div class="bar">
+        <div>
+          <p class="eyebrow" id="review-meta"></p>
+          <h1 id="review-name"></h1>
+        </div>
+        <button class="btn ghost" type="button" data-logout>Log out</button>
+      </div>
+      <p class="notice info">OD submissions are closed, so this can't be edited here. Please check every detail. If anything is wrong or missing, contact a coordinator with the correct details.</p>
+      <div id="review-body"></div>
+      <div class="actions">
+        <button class="btn ghost" type="button" data-back>← Team</button>
+        <a class="btn primary" href="https://quantum-learn-a-thon.github.io/#contact">Contact a coordinator</a>
+      </div>
+    </section>
+
     <!-- DONE -->
     <section id="view-done" class="view" hidden>
       <div class="card done">
@@ -247,6 +265,6 @@
     </fieldset>
   </template>
 
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
