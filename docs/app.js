@@ -486,7 +486,19 @@
   var CLOSED = false;
   var VIEW_ONLY = true;
   if (CLOSED) { store("od-creds", null); show("view-closed"); return; }
-  if (VIEW_ONLY) { $("#view-only-note").hidden = false; }
+  if (VIEW_ONLY) {
+    $("#view-only-note").hidden = false;
+    var intro = $("#view-login .intro");
+    $(".eyebrow", intro).textContent = "On-Duty (OD) details";
+    $("h1", intro).innerHTML = 'Check your OD for<br><span class="grad">Monday, 14 Dec 2026</span>';
+    $(".lead", intro).innerHTML = "OD submissions are closed. Log in to <strong>check</strong> the OD details we have on record for you.";
+    $(".steps", intro).innerHTML =
+      '<li><span>1</span><div><b>Log in</b> with the team Login ID and password from your registration email.</div></li>' +
+      '<li><span>2</span><div><b>Pick your name</b> from your team.</div></li>' +
+      '<li><span>3</span><div><b>Confirm it\'s you</b> with the last 4 digits of the phone number you registered with.</div></li>' +
+      '<li><span>4</span><div><b>Check every course</b> and its faculty details. If anything is wrong or missing, contact a coordinator.</div></li>';
+    $(".hint", intro).textContent = "You can't edit your entry here. Send corrections to a coordinator.";
+  }
   var saved = load("od-creds");
   if (saved && saved.loginId) { show("view-login"); doLogin(saved, true); }
   else show("view-login");
