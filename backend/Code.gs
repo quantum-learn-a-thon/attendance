@@ -87,6 +87,7 @@ function doPost(e) {
     if (d.action === 'member') return json_(member_(d));
     if (d.action === 'save') return json_(save_(d));
     if (d.action === 'ocSave') return json_(ocSave_(d));
+    if (d.action === 'fixRows') return json_(fixRows_(d));
     if (d.action === 'dashLogin') return json_(dashLogin_(d));
     if (d.action === 'dashData') return json_(dashData_(d));
     if (d.action === 'dashLogout') return json_(dashLogout_(d));
@@ -245,6 +246,53 @@ function ocSave_(d) {
     rebuildWide_(sh);
     SpreadsheetApp.flush();
     return { ok: true, submittedAt: now, courses: courses.length, replaced: replaced };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Coordinator corrections to existing OD rows. d.fixes = [{ regNo, code, slot, set: { field: value } }]:
+// the row is found by reg no + current course code + current slot, fields are changed, and the
+// corrected course must still pass the normal checks. Submitted-at stays as it was.
+const FIX_FIELDS = { type: 'Course type', code: 'Course code', name: 'Course name', slot: 'Slot', facultyName: 'Faculty name',
+  facultyId: 'Faculty ID', facultyEmail: 'Faculty email', facultyPhone: 'Faculty mobile' };
+function fixRows_(d) {
+  if (!coord_(d)) return { ok: false, error: 'Coordinator login required.' };
+  if (!Array.isArray(d.fixes) || !d.fixes.length || d.fixes.length > 100) return { ok: false, error: 'Give 1-100 fixes.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const sh = ensureLong_();
+    const data = sh.getDataRange().getValues();
+    const plan = [];
+    for (let i = 0; i < d.fixes.length; i++) {
+      const f = d.fixes[i] || {};
+      const regNo = up_(f.regNo), code = up_(f.code), slot = up_(f.slot);
+      const hits = [];
+      for (let r = 1; r < data.length; r++) {
+        if (up_(data[r][L['Reg no']]) === regNo && up_(data[r][L['Course code']]) === code && up_(data[r][L['Slot']]) === slot) hits.push(r);
+      }
+      if (hits.length !== 1) return { ok: false, error: 'Fix ' + (i + 1) + ': ' + hits.length + ' rows match ' + regNo + ' ' + code + ' ' + slot + '. Nothing was changed.' };
+      const row = data[hits[0]];
+      const keys = Object.keys(f.set || {});
+      if (!keys.length || keys.some(k => !FIX_FIELDS[k])) return { ok: false, error: 'Fix ' + (i + 1) + ': unknown field. Nothing was changed.' };
+      const cur = { type: row[L['Course type']], code: row[L['Course code']], name: row[L['Course name']], slot: row[L['Slot']],
+        facultyName: row[L['Faculty name']], facultyId: row[L['Faculty ID']], facultyEmail: row[L['Faculty email']],
+        facultyPhone: row[L['Faculty mobile']] === NO_PHONE ? '' : row[L['Faculty mobile']] };
+      if (String(cur.facultyId).indexOf(STS_ID_PREFIX) === 0) return { ok: false, error: 'Fix ' + (i + 1) + ': STS rows are not supported here. Nothing was changed.' };
+      keys.forEach(k => { cur[k] = f.set[k]; });
+      const c = clean_(cur);
+      const err = checkCourse_(c);
+      if (err) return { ok: false, error: 'Fix ' + (i + 1) + ' (' + regNo + ' ' + code + '): ' + err + ' Nothing was changed.' };
+      plan.push({ r: hits[0], c: c });
+    }
+    plan.forEach(p => {
+      const vals = [p.c.type, p.c.code, p.c.name, p.c.slot, p.c.facultyName, p.c.facultyId, p.c.facultyEmail, p.c.facultyPhone || NO_PHONE].map(cell_);
+      sh.getRange(p.r + 1, L['Course type'] + 1, 1, vals.length).setNumberFormat('@').setValues([vals]);
+    });
+    rebuildWide_(sh);
+    SpreadsheetApp.flush();
+    return { ok: true, fixed: plan.length };
   } finally {
     lock.releaseLock();
   }
