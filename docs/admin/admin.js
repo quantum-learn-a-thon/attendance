@@ -159,7 +159,7 @@
     r.slot = String(r.slot || "").toUpperCase();
     r.facKey = r.facultyId || r.facultyEmail || ("?" + r.facultyName);
     r.hay = [r.regNo, r.name, r.school, r.team, r.college, r.email, r.phone, r.code, r.course, r.slot, r.type,
-      r.facultyName, r.facultyId, r.facultyEmail, r.facultyPhone].join(" ").toLowerCase();
+      r.facultyName, r.facultyId, r.facultyEmail, r.facultyPhone, r.classNo].join(" ").toLowerCase();
     return r;
   }
 
@@ -367,7 +367,7 @@
   var ALL_COLS = [["Reg no", "regNo", "mono"], ["Student", "name"], ["School", "school"], ["Team", "team"], ["College", "college"],
     ["Course", "code", "mono"], ["Course name", "course"], ["Type", "type"], ["Slot", "slot", "mono"],
     ["Faculty", "facultyName"], ["Faculty ID", "facultyId", "mono"], ["Faculty email", "facultyEmail"],
-    ["Faculty mobile", "facultyPhone", "mono"], ["Student email", "email"], ["Student phone", "phone", "mono"],
+    ["Faculty mobile", "facultyPhone", "mono"], ["Block & room (STS)", "classNo", "mono"], ["Student email", "email"], ["Student phone", "phone", "mono"],
     ["Submitted at", "submittedAt", "nowrap"]];
   function sortRows(rows) {
     var k = S.sort.key, d = S.sort.dir;
@@ -423,29 +423,32 @@
 
   // STS (external trainers: lists are sent manually)
   var STS_TRAINERS = ["ETHNUS", "FACE", "SIXPHRASE"];
-  var STS_COLS = [["#", null], ["Reg no", "regNo", "mono"], ["Student", "name"], ["School", "school"], ["Course", "code", "mono"],
+  var STS_COLS = [["#", null], ["Block & room", "classNo", "mono"], ["Reg no", "regNo", "mono"], ["Student", "name"], ["School", "school"], ["Course", "code", "mono"],
     ["Course name", "course"], ["Slot", "slot", "mono"], ["Type", "type"], ["Team", "team"]];
   function renderSts(panel) {
-    var rows = filtered().filter(function (r) { return r.sts; }).sort(byStudent);
+    var rows = filtered().filter(function (r) { return r.sts; }).sort(function (a, b) {
+      return String(a.classNo || "").localeCompare(String(b.classNo || "")) || byStudent(a, b); });
     var trainers = uniq(STS_TRAINERS.concat(rows.map(function (r) { return r.sts; })));
     var allCols = [["Trainer", "sts"]].concat(STS_COLS.slice(1));
     panel.appendChild(el("div", { class: "panel-head" }, [
       el("p", { text: plural(rows.length, "STS entry").replace("entrys", "entries") + " · ETHNUS, FACE and SIXPHRASE are external, so send these lists manually" }),
       el("div", { class: "panel-actions" }, [
         el("button", { class: "btn ghost sm", type: "button", text: "Download all STS (CSV)",
-          onclick: function () { csv(allCols, rows.slice().sort(function (a, b) { return a.sts.localeCompare(b.sts) || byStudent(a, b); }), "od-sts-all"); } })
+          onclick: function () { csv(allCols, rows.slice().sort(function (a, b) { return a.sts.localeCompare(b.sts); }), "od-sts-all"); } })
       ])
     ]));
     if (!S.rows.some(function (r) { return r.sts; })) return emptyState(panel, "No STS entries yet. They appear here when students pick an STS trainer.");
     trainers.forEach(function (t) {
       var rs = rows.filter(function (r) { return r.sts === t; });
       var students = uniq(rs.map(function (r) { return r.email || r.regNo; })).length;
+      var classes = uniq(rs.map(function (r) { return r.classNo; })).length;
       var head = el("div", { class: "fac-head" }, [
         el("div", { style: "min-width:0;flex:1 1 320px" }, [
           el("h2", { class: "fac-name", text: t }),
           el("div", { class: "fac-meta" }, [
             el("span", null, [el("span", { class: "k", text: "STS trainer · " }), "external, no VIT faculty ID / email"]),
-            el("span", null, [el("span", { class: "k", text: "Students " }), String(students)])
+            el("span", null, [el("span", { class: "k", text: "Students " }), String(students)]),
+            el("span", null, [el("span", { class: "k", text: "Rooms " }), String(classes)])
           ])
         ]),
         el("div", { class: "panel-actions" }, rs.length ? [
@@ -560,7 +563,7 @@
         });
         rows.push({ submittedAt: "13 Dec 2026, 07:30 PM", regNo: "24BCE1080", name: "Asha Raman", school: "SCOPE", team: "SnackOverflow", college: "VIT Chennai",
           email: "asha.raman@vitstudent.ac.in", phone: "9000000099", courseNo: "9", type: "Theory", code: "BSTS302P", course: "Competitive Coding",
-          slot: "TG1", facultyName: "FACE", facultyId: "STS-FACE", facultyEmail: "Not applicable (STS)", facultyPhone: "Not available" });
+          slot: "TG1", classNo: "AB3-609", facultyName: "FACE", facultyId: "STS-FACE", facultyEmail: "Not applicable (STS)", facultyPhone: "Not available" });
         resolve({ ok: true, role: "coordinator", user: "demo", odDate: "14 Dec 2026 (Mon)", generatedAt: new Date().toLocaleString(), rows: rows,
           people: studs.map(function (s) { return { name: s[1], team: s[2], college: "VIT Chennai", email: s[1].toLowerCase().replace(/\W+/g, ".") + "@vitstudent.ac.in", phone: "9000000000", submitted: true }; })
             .concat([{ name: "Rahul V", team: "Qubits", college: "VIT Chennai", email: "rahul.v@vitstudent.ac.in", phone: "9000000009", submitted: false },

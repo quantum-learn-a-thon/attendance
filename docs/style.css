@@ -115,6 +115,7 @@ input.bad { border-color: #f87171; }
 .w-code { flex: 0 1 180px; }
 .w-id { flex: 0 1 180px; }
 .w-phone { flex: 0 1 220px; }
+.w-class { max-width: 340px; }
 
 /* Login layout */
 .split { display: flex; flex-wrap: wrap; gap: clamp(24px, 5vw, 72px); align-items: flex-start; }

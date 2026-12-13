@@ -196,6 +196,11 @@
     if (data) {
       $$("input[data-f]", node).forEach(function (i) { i.value = data[i.dataset.f] || ""; });
       if (data.type === "Lab") $('[data-typeseg] input[value="Lab"]', node).checked = true;
+      if (data.classNo) {
+        var br = String(data.classNo).split("-");
+        $('input[data-f="block"]', node).value = br[0] || "";
+        $('input[data-f="room"]', node).value = br.slice(1).join("-");
+      }
       if (data.sts) {
         $('[data-byseg] input[value="sts"]', node).checked = true;
         var t = $('[data-stsseg] input[value="' + data.sts + '"]', node);
@@ -233,6 +238,7 @@
 
   function typeOf(node) { return $("[data-typeseg] input:checked", node).value; }
   function isSts(node) { return $("[data-byseg] input:checked", node).value === "sts"; }
+  function part(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
   function syncBy(node) {
     var sts = isSts(node);
     $("[data-sts-box]", node).hidden = !sts;
@@ -317,7 +323,7 @@
       var t = $("[data-stsseg] input:checked", node);
       return { type: typeOf(node), code: g("code").trim().toUpperCase().replace(/\s/g, ""),
         name: g("name").trim().replace(/\s+/g, " "), slot: g("slot").trim().toUpperCase().replace(/\s/g, ""),
-        sts: t ? t.value : "", isSts: true };
+        sts: t ? t.value : "", block: part(g("block")), room: part(g("room")), isSts: true };
     }
     return {
       type: typeOf(node),
@@ -340,7 +346,11 @@
       var ok = c.type === "Lab" ? /^L([1-9]|[1-5]\d|60)$/.test(parts[i]) : THEORY_SLOTS.indexOf(parts[i]) !== -1;
       if (!ok) return ["slot", '"' + parts[i] + '" is not a valid ' + c.type.toLowerCase() + " slot."];
     }
-    if (c.isSts) return c.sts ? null : ["sts", "choose the STS trainer (ETHNUS, FACE or SIXPHRASE)."];
+    if (c.isSts) {
+      if (!/^[A-Z0-9]{1,6}$/.test(c.block)) return ["block", "enter the block from VTOP (e.g. AB3)."];
+      if (!/^[A-Z0-9]{1,8}$/.test(c.room)) return ["room", "enter the room number from VTOP (e.g. 609)."];
+      return c.sts ? null : ["sts", "choose the STS trainer (ETHNUS, FACE or SIXPHRASE)."];
+    }
     if (c.facultyName.length < 2) return ["facultyName", "enter the faculty's name."];
     if (!FACID_RE.test(c.facultyId)) return ["facultyId", "enter the faculty's employee ID."];
     if (!EMAIL_RE.test(c.facultyEmail)) return ["facultyEmail", "enter the faculty's email."];
@@ -385,6 +395,7 @@
         return setError(errEl, "Course " + (i + 1) + ": " + err[1]);
       }
       seen[c.code + "|" + c.slot] = i + 1;
+      if (c.isSts) { c.classNo = c.block + "-" + c.room; c.block = c.room = undefined; }
       c.isSts = undefined;
       courses.push(c);
     }

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -199,7 +199,15 @@
         </span>
       </div>
 
-      <div class="field" data-sts-box hidden>
+      <div data-sts-box hidden>
+      <div class="row">
+        <label class="field w-id"><span>Block</span>
+          <input data-f="block" autocapitalize="characters" spellcheck="false" placeholder="AB3" maxlength="6"></label>
+        <label class="field w-id"><span>Room number</span>
+          <input data-f="room" autocapitalize="characters" spellcheck="false" placeholder="609" maxlength="8"></label>
+      </div>
+      <p class="hint small">Shown on VTOP under the slot, e.g. <b>AB3-609</b> → block AB3, room 609.</p>
+      <div class="field">
         <span>STS trainer</span>
         <span class="seg" data-stsseg role="radiogroup" aria-label="STS trainer">
           <label><input type="radio" value="ETHNUS"><span>ETHNUS</span></label>
@@ -207,6 +215,7 @@
           <label><input type="radio" value="SIXPHRASE"><span>SIXPHRASE</span></label>
         </span>
         <p class="hint small">STS trainers are external, so no faculty ID, email or mobile is needed.</p>
+      </div>
       </div>
 
       <div data-fac-box>
@@ -226,6 +235,6 @@
     </fieldset>
   </template>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

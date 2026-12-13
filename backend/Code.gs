@@ -36,7 +36,7 @@ const REG = { loginId: 3, password: 4, teamName: 5, college: 6, firstMember: 11,
 const LONG_HEADERS = [
   'Submitted at (IST)', 'OD date', 'Reg no', 'Student name', 'School', 'Team', 'Login ID', 'College',
   'Student email', 'Student phone', 'Course #', 'Course type', 'Course code', 'Course name',
-  'Slot', 'Faculty name', 'Faculty ID', 'Faculty email', 'Faculty mobile',
+  'Slot', 'Faculty name', 'Faculty ID', 'Faculty email', 'Faculty mobile', 'Block & room',
 ];
 const L = Object.fromEntries(LONG_HEADERS.map((h, i) => [h, i]));
 const WIDE_BASE = ['Reg no', 'Student name', 'School', 'Team', 'College', 'Student email', 'Student phone', 'Submitted at (IST)'];
@@ -55,6 +55,7 @@ const FACID_RE = /^[A-Z0-9]{3,12}$/;
 const STS_TRAINERS = ['ETHNUS', 'FACE', 'SIXPHRASE'];
 const STS_ID_PREFIX = 'STS-';            // stored in "Faculty ID", e.g. STS-ETHNUS
 const STS_EMAIL = 'Not applicable (STS)'; // stored in "Faculty email"
+const CLASSNO_RE = /^[A-Z0-9]{1,6}-[A-Z0-9]{1,8}$/; // STS block & room shown on VTOP under the slot, e.g. AB3-609
 
 // ─────────────────────────── Setup ───────────────────────────
 function setup() {
@@ -172,7 +173,7 @@ function save_(d) {
     const rows = courses.map((c, i) => [
       now, OD_DATE, regNo, member.name, school, team.teamName, team.loginId, team.college,
       member.email, member.phone, i + 1, c.type, c.code, c.name, c.slot,
-      c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone || NO_PHONE,
+      c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone || NO_PHONE, c.sts ? c.classNo : '',
     ].map(cell_));
     const start = sh.getLastRow() + 1;
     sh.getRange(start, 1, rows.length, LONG_HEADERS.length).setNumberFormat('@').setValues(rows);
@@ -246,6 +247,7 @@ function clean_(c) {
     facultyEmail: String(c.facultyEmail || '').trim().toLowerCase().replace(/(@vit\.ac\.in)\d+$/, '$1'), // strip directory extension
     facultyPhone: String(c.facultyPhone || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''),
     sts: up_(c.sts).replace(/\s/g, ''),
+    classNo: up_(c.classNo).trim().replace(/\s*[-\u2013\s]\s*/g, '-'),
   };
 }
 
@@ -262,6 +264,7 @@ function checkCourse_(c) {
     if (!ok) return '"' + p + '" is not a valid ' + c.type.toLowerCase() + ' slot.';
   }
   if (c.sts) {
+    if (!CLASSNO_RE.test(c.classNo)) return 'enter the block and room number from VTOP (e.g. block AB3, room 609).';
     if (STS_TRAINERS.indexOf(c.sts) === -1) return 'choose the STS trainer (ETHNUS, FACE or SIXPHRASE).';
     c.facultyName = c.sts; c.facultyId = STS_ID_PREFIX + c.sts; c.facultyEmail = STS_EMAIL; c.facultyPhone = '';
     return '';
@@ -310,7 +313,7 @@ function dashData_(d) {
     submittedAt: 'Submitted at (IST)', regNo: 'Reg no', name: 'Student name', school: 'School', team: 'Team', college: 'College',
     email: 'Student email', phone: 'Student phone', courseNo: 'Course #', type: 'Course type', code: 'Course code',
     course: 'Course name', slot: 'Slot', facultyName: 'Faculty name', facultyId: 'Faculty ID',
-    facultyEmail: 'Faculty email', facultyPhone: 'Faculty mobile',
+    facultyEmail: 'Faculty email', facultyPhone: 'Faculty mobile', classNo: 'Block & room',
   };
   const data = ensureLong_().getDataRange().getDisplayValues().slice(1).filter(r => r.join('').trim());
   const rows = data.map(r => {
@@ -384,6 +387,7 @@ function savedFor_(team) {
     const last = out[k].courses[out[k].courses.length - 1];
     if (String(last.facultyId).indexOf(STS_ID_PREFIX) === 0) {
       last.sts = last.facultyId.slice(STS_ID_PREFIX.length);
+      last.classNo = row[L['Block & room']] || '';
       last.facultyName = last.facultyId = last.facultyEmail = last.facultyPhone = '';
     }
   }
@@ -413,6 +417,18 @@ function ensureLong_() {
         sh.getRange(1, nameCol + 1).setValue('School').setFontWeight('bold');
         SpreadsheetApp.flush();
         rebuildWide_(sh);
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  if (readHead().indexOf('Block & room') === -1) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try {
+      if (readHead().indexOf('Block & room') === -1) {
+        sh.getRange(1, L['Block & room'] + 1).setValue('Block & room').setFontWeight('bold');
+        SpreadsheetApp.flush();
       }
     } finally {
       lock.releaseLock();
