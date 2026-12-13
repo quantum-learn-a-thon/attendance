@@ -47,10 +47,14 @@ const THEORY_SLOTS = ('A1 B1 C1 D1 E1 F1 G1 TA1 TB1 TC1 TD1 TE1 TF1 TG1 TAA1 TBB
   'A2 B2 C2 D2 E2 F2 G2 TA2 TB2 TC2 TD2 TE2 TF2 TG2 TAA2 TBB2 TCC2 TDD2 S1 S2 S3 S4').split(' ');
 // VIT Chennai schools (the form also allows "Other" with a typed name)
 const SCHOOLS = ['SCOPE', 'SENSE', 'SELECT', 'SMEC', 'SCE', 'SAS', 'SSL', 'VITBS', 'VITSOL', 'VFIT'];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
 const REGNO_RE = /^\d{2}[A-Z]{3}\d{4}$/;
 const CODE_RE = /^[A-Z]{3,5}\d{3,4}[A-Z]?$/;
 const FACID_RE = /^[A-Z0-9]{3,12}$/;
+// STS (soft-skills) courses are taught by external trainers with no VIT faculty ID / email / mobile.
+const STS_TRAINERS = ['ETHNUS', 'FACE', 'SIXPHRASE'];
+const STS_ID_PREFIX = 'STS-';            // stored in "Faculty ID", e.g. STS-ETHNUS
+const STS_EMAIL = 'Not applicable (STS)'; // stored in "Faculty email"
 
 // ─────────────────────────── Setup ───────────────────────────
 function setup() {
@@ -174,7 +178,8 @@ function save_(d) {
     sh.getRange(start, 1, rows.length, LONG_HEADERS.length).setNumberFormat('@').setValues(rows);
     rebuildWide_(sh);
     SpreadsheetApp.flush();
-    return { ok: true, submittedAt: now, saved: { regNo: regNo, school: school, submittedAt: now, courses: courses } };
+    return { ok: true, submittedAt: now, saved: { regNo: regNo, school: school, submittedAt: now, courses: courses.map(c => c.sts
+      ? Object.assign({}, c, { facultyName: '', facultyId: '', facultyEmail: '', facultyPhone: '' }) : c) } };
   } finally {
     lock.releaseLock();
   }
@@ -240,6 +245,7 @@ function clean_(c) {
     facultyId: up_(c.facultyId).replace(/\s/g, ''),
     facultyEmail: String(c.facultyEmail || '').trim().toLowerCase(),
     facultyPhone: String(c.facultyPhone || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''),
+    sts: up_(c.sts).replace(/\s/g, ''),
   };
 }
 
@@ -254,6 +260,11 @@ function checkCourse_(c) {
       ? /^L([1-9]|[1-5]\d|60)$/.test(p)
       : THEORY_SLOTS.indexOf(p) !== -1;
     if (!ok) return '"' + p + '" is not a valid ' + c.type.toLowerCase() + ' slot.';
+  }
+  if (c.sts) {
+    if (STS_TRAINERS.indexOf(c.sts) === -1) return 'choose the STS trainer (ETHNUS, FACE or SIXPHRASE).';
+    c.facultyName = c.sts; c.facultyId = STS_ID_PREFIX + c.sts; c.facultyEmail = STS_EMAIL; c.facultyPhone = '';
+    return '';
   }
   if (c.facultyName.length < 2 || c.facultyName.length > 80) return "enter the faculty's name.";
   if (!FACID_RE.test(c.facultyId)) return "enter the faculty's employee ID.";
@@ -370,6 +381,11 @@ function savedFor_(team) {
       facultyName: row[L['Faculty name']], facultyId: row[L['Faculty ID']],
       facultyEmail: row[L['Faculty email']], facultyPhone: row[L['Faculty mobile']] === NO_PHONE ? '' : row[L['Faculty mobile']],
     });
+    const last = out[k].courses[out[k].courses.length - 1];
+    if (String(last.facultyId).indexOf(STS_ID_PREFIX) === 0) {
+      last.sts = last.facultyId.slice(STS_ID_PREFIX.length);
+      last.facultyName = last.facultyId = last.facultyEmail = last.facultyPhone = '';
+    }
   }
   return out;
 }

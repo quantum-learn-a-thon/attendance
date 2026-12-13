@@ -15,7 +15,7 @@
   };
   var THEORY_SLOTS = ("A1 B1 C1 D1 E1 F1 G1 TA1 TB1 TC1 TD1 TE1 TF1 TG1 TAA1 TBB1 TCC1 TDD1 S11 S15 " +
     "A2 B2 C2 D2 E2 F2 G2 TA2 TB2 TC2 TD2 TE2 TF2 TG2 TAA2 TBB2 TCC2 TDD2 S1 S2 S3 S4").split(" ");
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/;
   var REGNO_RE = /^\d{2}[A-Z]{3}\d{4}$/;
   var CODE_RE = /^[A-Z]{3,5}\d{3,4}[A-Z]?$/;
   var FACID_RE = /^[A-Z0-9]{3,12}$/;
@@ -186,19 +186,40 @@
     if (list.children.length >= MAX_COURSES) return;
     var node = $("#course-tpl").content.firstElementChild.cloneNode(true);
     var id = "c" + (++uid);
-    $$(".seg input", node).forEach(function (r) { r.name = id + "-type"; });
+    $$("[data-typeseg] input", node).forEach(function (r) { r.name = id + "-type"; });
+    $$("[data-byseg] input", node).forEach(function (r) { r.name = id + "-by"; });
+    $$("[data-stsseg] input", node).forEach(function (r) { r.name = id + "-sts"; });
     $$("label.field", node).forEach(function (l, i) {
       var input = $("input", l);
-      input.id = id + "-" + i;
+      if (input) input.id = id + "-" + i;
     });
     if (data) {
       $$("input[data-f]", node).forEach(function (i) { i.value = data[i.dataset.f] || ""; });
-      if (data.type === "Lab") $('.seg input[value="Lab"]', node).checked = true;
+      if (data.type === "Lab") $('[data-typeseg] input[value="Lab"]', node).checked = true;
+      if (data.sts) {
+        $('[data-byseg] input[value="sts"]', node).checked = true;
+        var t = $('[data-stsseg] input[value="' + data.sts + '"]', node);
+        if (t) t.checked = true;
+      }
     }
     var slotInput = $('input[data-f="slot"]', node);
-    $$(".seg input", node).forEach(function (r) {
+    $$("[data-typeseg] input", node).forEach(function (r) {
       r.addEventListener("change", function () { slotInput.value = ""; renderChips(node); });
     });
+    $$("[data-byseg] input", node).forEach(function (r) {
+      r.addEventListener("change", function () { node.dataset.byManual = "1"; syncBy(node); });
+    });
+    $$("[data-stsseg] input", node).forEach(function (r) {
+      r.addEventListener("change", function () { $("[data-stsseg]", node).classList.toggle("bad", false); });
+    });
+    // STS course codes (BASTS102, BSTS302P, ...) switch to "STS trainer" automatically
+    $('input[data-f="code"]', node).addEventListener("input", function (e) {
+      if (node.dataset.byManual) return;
+      var sts = /STS/i.test(e.target.value);
+      $('[data-byseg] input[value="' + (sts ? "sts" : "faculty") + '"]', node).checked = true;
+      syncBy(node);
+    });
+    syncBy(node);
     slotInput.addEventListener("input", function () { syncChips(node); });
     $("[data-remove]", node).addEventListener("click", function () {
       node.remove();
@@ -210,7 +231,13 @@
     return node;
   }
 
-  function typeOf(node) { return $(".seg input:checked", node).value; }
+  function typeOf(node) { return $("[data-typeseg] input:checked", node).value; }
+  function isSts(node) { return $("[data-byseg] input:checked", node).value === "sts"; }
+  function syncBy(node) {
+    var sts = isSts(node);
+    $("[data-sts-box]", node).hidden = !sts;
+    $("[data-fac-box]", node).hidden = sts;
+  }
 
   function renderChips(node) {
     var box = $("[data-chips]", node);
@@ -286,6 +313,12 @@
   // ───────────── validation ─────────────
   function readCourse(node) {
     var g = function (f) { return $('input[data-f="' + f + '"]', node).value; };
+    if (isSts(node)) {
+      var t = $("[data-stsseg] input:checked", node);
+      return { type: typeOf(node), code: g("code").trim().toUpperCase().replace(/\s/g, ""),
+        name: g("name").trim().replace(/\s+/g, " "), slot: g("slot").trim().toUpperCase().replace(/\s/g, ""),
+        sts: t ? t.value : "", isSts: true };
+    }
     return {
       type: typeOf(node),
       code: g("code").trim().toUpperCase().replace(/\s/g, ""),
@@ -307,6 +340,7 @@
       var ok = c.type === "Lab" ? /^L([1-9]|[1-5]\d|60)$/.test(parts[i]) : THEORY_SLOTS.indexOf(parts[i]) !== -1;
       if (!ok) return ["slot", '"' + parts[i] + '" is not a valid ' + c.type.toLowerCase() + " slot."];
     }
+    if (c.isSts) return c.sts ? null : ["sts", "choose the STS trainer (ETHNUS, FACE or SIXPHRASE)."];
     if (c.facultyName.length < 2) return ["facultyName", "enter the faculty's name."];
     if (!FACID_RE.test(c.facultyId)) return ["facultyId", "enter the faculty's employee ID."];
     if (!EMAIL_RE.test(c.facultyEmail)) return ["facultyEmail", "enter the faculty's email."];
@@ -345,12 +379,13 @@
       var err = courseError(c);
       if (!err && seen[c.code + "|" + c.slot]) err = ["code", "this is the same as course " + seen[c.code + "|" + c.slot] + "."];
       if (err) {
-        var input = $('input[data-f="' + err[0] + '"]', nodes[i]);
+        var input = err[0] === "sts" ? $("[data-stsseg]", nodes[i]) : $('input[data-f="' + err[0] + '"]', nodes[i]);
         input.classList.add("bad");
-        input.focus();
+        if (err[0] === "sts") input.scrollIntoView({ behavior: "smooth", block: "center" }); else input.focus();
         return setError(errEl, "Course " + (i + 1) + ": " + err[1]);
       }
       seen[c.code + "|" + c.slot] = i + 1;
+      c.isSts = undefined;
       courses.push(c);
     }
     setError(errEl, "");

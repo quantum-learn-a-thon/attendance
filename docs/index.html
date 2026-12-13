@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -171,7 +171,7 @@
     <fieldset class="card course">
       <legend class="course-head">
         <span class="course-no">Course 1</span>
-        <span class="seg" role="radiogroup" aria-label="Course type">
+        <span class="seg" data-typeseg role="radiogroup" aria-label="Course type">
           <label><input type="radio" value="Theory" checked><span>Theory</span></label>
           <label><input type="radio" value="Lab"><span>Lab</span></label>
         </span>
@@ -191,6 +191,25 @@
         <input data-f="slot" autocapitalize="characters" spellcheck="false" placeholder="e.g. A1  or  L1+L2" maxlength="40">
       </div>
 
+      <div class="field">
+        <span>Taught by</span>
+        <span class="seg by-seg" data-byseg role="radiogroup" aria-label="Taught by">
+          <label><input type="radio" value="faculty" checked><span>VIT faculty</span></label>
+          <label><input type="radio" value="sts"><span>STS trainer</span></label>
+        </span>
+      </div>
+
+      <div class="field" data-sts-box hidden>
+        <span>STS trainer</span>
+        <span class="seg" data-stsseg role="radiogroup" aria-label="STS trainer">
+          <label><input type="radio" value="ETHNUS"><span>ETHNUS</span></label>
+          <label><input type="radio" value="FACE"><span>FACE</span></label>
+          <label><input type="radio" value="SIXPHRASE"><span>SIXPHRASE</span></label>
+        </span>
+        <p class="hint small">STS trainers are external, so no faculty ID, email or mobile is needed.</p>
+      </div>
+
+      <div data-fac-box>
       <div class="row">
         <label class="field grow"><span>Faculty name</span>
           <input data-f="facultyName" placeholder="Dr. Name" maxlength="80"></label>
@@ -203,9 +222,10 @@
         <label class="field w-phone"><span>Faculty mobile <em>optional</em></span>
           <input data-f="facultyPhone" type="tel" inputmode="numeric" placeholder="Leave blank if unknown" maxlength="14"></label>
       </div>
+      </div>
     </fieldset>
   </template>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
