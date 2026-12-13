@@ -326,7 +326,7 @@
       slot: g("slot").trim().toUpperCase().replace(/\s/g, ""),
       facultyName: g("facultyName").trim().replace(/\s+/g, " "),
       facultyId: g("facultyId").trim().toUpperCase().replace(/\s/g, ""),
-      facultyEmail: g("facultyEmail").trim().toLowerCase(),
+      facultyEmail: g("facultyEmail").trim().toLowerCase().replace(/(@vit\.ac\.in)\d+$/, "$1"), // directory shows "...@vit.ac.in1423" (email + extension)
       facultyPhone: g("facultyPhone").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "")
     };
   }

@@ -243,7 +243,7 @@ function clean_(c) {
     slot: up_(c.slot).replace(/\s/g, ''),
     facultyName: String(c.facultyName || '').trim().replace(/\s+/g, ' '),
     facultyId: up_(c.facultyId).replace(/\s/g, ''),
-    facultyEmail: String(c.facultyEmail || '').trim().toLowerCase(),
+    facultyEmail: String(c.facultyEmail || '').trim().toLowerCase().replace(/(@vit\.ac\.in)\d+$/, '$1'), // strip directory extension
     facultyPhone: String(c.facultyPhone || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''),
     sts: up_(c.sts).replace(/\s/g, ''),
   };
