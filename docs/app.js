@@ -434,6 +434,8 @@
 
   // ───────────── start ─────────────
   document.documentElement.classList.remove("no-js");
+  var CLOSED = true; // OD form closed for participants; the backend and dashboard keep running
+  if (CLOSED) { store("od-creds", null); show("view-closed"); return; }
   var saved = load("od-creds");
   if (saved && saved.loginId) { show("view-login"); doLogin(saved, true); }
   else show("view-login");
