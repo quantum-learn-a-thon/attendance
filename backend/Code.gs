@@ -22,6 +22,8 @@ const REG_SHEET = 'Registrations';
 const WIDE_SHEET = 'OD - by student';
 const LONG_SHEET = 'OD - by course';
 const MAX_COURSES = 12;
+const OD_OPEN = false; // false = participants can't log in or submit (dashboard still works)
+const OD_CLOSED_MSG = 'OD submissions are closed. For any queries, please contact a coordinator.';
 const NO_PHONE = 'Not available'; // stored when a student doesn't know the faculty's mobile
 
 // Dashboard logins (coordinators / faculty). username → { role, salt, hash },
@@ -96,6 +98,7 @@ function doPost(e) {
 
 // ─────────────────────────── Actions ───────────────────────────
 function login_(d) {
+  if (!OD_OPEN && !coord_(d)) return { ok: false, error: OD_CLOSED_MSG };
   const auth = auth_(d);
   if (!auth.ok) return auth;
   const team = auth.team;
@@ -112,23 +115,25 @@ function login_(d) {
 }
 
 function member_(d) {
+  if (!OD_OPEN && !coord_(d)) return { ok: false, error: OD_CLOSED_MSG };
   const auth = auth_(d);
   if (!auth.ok) return auth;
   const member = auth.team.members.find(mb => key_(mb.name) === key_(d.member));
   if (!member) return { ok: false, error: 'Pick your name from the team list.' };
-  const pin = checkPin_(auth.team, member, d.pin);
+  const pin = checkPin_(auth.team, member, d.pin, d);
   if (!pin.ok) return pin;
   const idx = auth.team.members.indexOf(member);
   return { ok: true, saved: savedFor_(auth.team)[idx] || null };
 }
 
 function save_(d) {
+  if (!OD_OPEN && !coord_(d)) return { ok: false, error: OD_CLOSED_MSG };
   const auth = auth_(d);
   if (!auth.ok) return auth;
   const team = auth.team;
   const member = team.members.find(mb => key_(mb.name) === key_(d.member));
   if (!member) return { ok: false, error: 'Pick your name from the team list.' };
-  const pin = checkPin_(team, member, d.pin);
+  const pin = checkPin_(team, member, d.pin, d);
   if (!pin.ok) return pin;
 
   const regNo = up_(d.regNo).replace(/\s/g, '');
@@ -190,7 +195,8 @@ function save_(d) {
 function auth_(d) {
   const loginId = up_(d.loginId).replace(/\s/g, '');
   const password = up_(d.password).replace(/\s/g, '');
-  if (!loginId || !password) return { ok: false, error: 'Enter your team Login ID and password.' };
+  const coord = coord_(d);
+  if (!loginId || (!password && !coord)) return { ok: false, error: 'Enter your team Login ID and password.' };
 
   const cache = CacheService.getScriptCache();
   const failKey = 'fail:' + loginId;
@@ -202,7 +208,7 @@ function auth_(d) {
   for (let r = 1; r < values.length; r++) {
     const row = values[r];
     if (up_(row[REG.loginId - 1]) !== loginId) continue;
-    if (up_(row[REG.password - 1]).replace(/\s/g, '') !== password) break;
+    if (!coord && up_(row[REG.password - 1]).replace(/\s/g, '') !== password) break;
     cache.remove(failKey);
     const members = [];
     for (let m = 0; m < REG.maxMembers; m++) {
@@ -219,7 +225,8 @@ function auth_(d) {
 }
 
 // Last 4 digits of the member's registered phone, so teammates can't open each other's form.
-function checkPin_(team, member, pin) {
+function checkPin_(team, member, pin, d) {
+  if (coord_(d)) return { ok: true };
   const want = String(member.phone || '').replace(/\D/g, '').slice(-4);
   if (want.length !== 4) return { ok: false, error: 'No phone number on record for you. Contact a coordinator.' };
   const cache = CacheService.getScriptCache();
@@ -299,6 +306,13 @@ function dashSession_(d) {
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
   const s = CacheService.getScriptCache().get('dtok:' + token);
   return s ? JSON.parse(s) : null;
+}
+
+// A logged-in coordinator (dashboard token in d.token) may log in / submit for any team while OD is closed,
+// without the team password or the member's phone digits.
+function coord_(d) {
+  const s = d && d.token ? dashSession_(d) : null;
+  return !!(s && s.role === 'coordinator');
 }
 
 function dashLogout_(d) {
@@ -442,6 +456,9 @@ function school_(v) {
   if (SCHOOLS.indexOf(s.toUpperCase()) !== -1) return s.toUpperCase();
   return /^[A-Za-z][A-Za-z0-9 &().,'\/-]{1,59}$/.test(s) ? s : '';
 }
+
+// Run from the editor after editing "OD - by course" by hand, to refresh "OD - by student".
+function rebuildStudentTab() { rebuildWide_(); }
 
 // Rebuilds the faculty-format tab (one row per student) from the per-course tab.
 function rebuildWide_(longSheet) {
