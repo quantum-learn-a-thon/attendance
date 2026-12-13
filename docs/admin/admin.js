@@ -152,6 +152,7 @@
     r.facultyId = String(r.facultyId || "").toUpperCase();
     r.facultyEmail = String(r.facultyEmail || "").toLowerCase();
     r.code = String(r.code || "").toUpperCase();
+    if (r.facultyPhone === "Not available") r.facultyPhone = "";
     r.school = String(r.school || "").trim();
     r.slot = String(r.slot || "").toUpperCase();
     r.facKey = r.facultyId || r.facultyEmail || ("?" + r.facultyName);
@@ -291,7 +292,7 @@
     var meta = el("div", { class: "fac-meta" }, [
       el("span", null, [el("span", { class: "k", text: "ID " }), g.id || "—"]),
       el("span", null, [el("span", { class: "k", text: "Email " }), g.email ? el("a", { href: "mailto:" + g.email, text: g.email }) : "—"]),
-      el("span", null, [el("span", { class: "k", text: "Mobile " }), g.phone ? el("a", { href: "tel:" + g.phone, text: g.phone }) : "—"]),
+      el("span", null, [el("span", { class: "k", text: "Mobile " }), g.phone ? el("a", { href: "tel:" + g.phone, text: g.phone }) : "Not available"]),
       el("span", null, [el("span", { class: "k", text: "Students " }), String(g.students)])
     ]);
     var warn = [];
@@ -347,6 +348,7 @@
       return el("tr", null, cols.map(function (c) {
         if (!c[1]) return el("td", { class: "mono", text: numbered ? String(i + 1) : "" });
         var v = r[c[1]];
+        if (c[1] === "facultyPhone" && !v) v = "Not available";
         if (c[1] === "type") return el("td", null, [el("span", { class: "tag" + (v === "Lab" ? " lab" : ""), text: v })]);
         if (c[1] === "submitted") return el("td", null, [el("span", { class: "tag " + (v ? "ok" : "no"), text: v ? "Submitted" : "Not yet" })]);
         return el("td", { class: c[2] || "", text: v == null ? "" : String(v) });
@@ -400,7 +402,11 @@
       return '"' + s.replace(/"/g, '""') + '"';
     };
     var body = [cols.map(function (c) { return q(c[0]); }).join(",")].concat(rows.map(function (r) {
-      return cols.map(function (c) { return q(c[1] === "submitted" ? (r.submitted ? "Submitted" : "Not yet") : r[c[1]]); }).join(",");
+      return cols.map(function (c) {
+        if (c[1] === "submitted") return q(r.submitted ? "Submitted" : "Not yet");
+        if (c[1] === "facultyPhone" && !r[c[1]]) return q("Not available");
+        return q(r[c[1]]);
+      }).join(",");
     })).join("\r\n");
     var url = URL.createObjectURL(new Blob(["﻿" + body], { type: "text/csv;charset=utf-8" }));
     var a = el("a", { href: url, download: name + "-" + new Date().toISOString().slice(0, 10) + ".csv" });
@@ -446,6 +452,10 @@
       var ids = uniq(byEmail[e]);
       if (ids.length > 1) list.push(["Faculty email " + e + " is used with different IDs", ids.join(" / ")]);
     });
+    facultyGroups(rows).forEach(function (g) {
+      if (!g.phones.length) list.push(["No mobile number for " + (g.name || g.key) + (g.id ? " (" + g.id + ")" : ""),
+        "None of their " + plural(g.students, "student") + " knew it. Get it from the department if the faculty coordinator needs to call."]);
+    });
     var noSchool = {};
     rows.forEach(function (r) { if (!r.school) noSchool[r.email || r.regNo] = r; });
     Object.keys(noSchool).forEach(function (k) {
@@ -487,7 +497,7 @@
           ? { ok: true, token: "x".repeat(64), role: "coordinator", user: "demo" } : { ok: false, error: "Wrong username or password. (Demo: demo / demo)" });
         if (b.action === "dashLogout") return resolve({ ok: true });
         var F = [["Dr. Ravi Kumar", "51234", "ravi.kumar@vit.ac.in", "9876543210"], ["Dr. Priya S", "52345", "priya.s@vit.ac.in", "9876500001"],
-          ["Dr. Anand M", "53456", "anand.m@vit.ac.in", "9876500002"]];
+          ["Dr. Anand M", "53456", "anand.m@vit.ac.in", "Not available"]];
         var C = [["BCSE202L", "Data Structures and Algorithms", "Theory", "A1+TA1", 0], ["BCSE202P", "Data Structures and Algorithms Lab", "Lab", "L1+L2", 1],
           ["BMAT201L", "Complex Variables and Linear Algebra", "Theory", "F1+TF1", 2], ["BCSE306L", "Artificial Intelligence", "Theory", "D2", 0]];
         var studs = [["24BCE1080", "Asha Raman", "SnackOverflow"], ["24BCE1101", "Karthik S", "SnackOverflow"], ["24BAI1144", "Prabodh Chandra", "Fernandoisfasterthanyou"],

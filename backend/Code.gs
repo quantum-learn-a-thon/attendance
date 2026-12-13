@@ -22,6 +22,7 @@ const REG_SHEET = 'Registrations';
 const WIDE_SHEET = 'OD - by student';
 const LONG_SHEET = 'OD - by course';
 const MAX_COURSES = 12;
+const NO_PHONE = 'Not available'; // stored when a student doesn't know the faculty's mobile
 
 // Dashboard logins (coordinators / faculty). username → { role, salt, hash },
 // hash = SHA-256 hex of (salt + password). Roles: 'coordinator' (everything) or
@@ -167,7 +168,7 @@ function save_(d) {
     const rows = courses.map((c, i) => [
       now, OD_DATE, regNo, member.name, school, team.teamName, team.loginId, team.college,
       member.email, member.phone, i + 1, c.type, c.code, c.name, c.slot,
-      c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone,
+      c.facultyName, c.facultyId, c.facultyEmail, c.facultyPhone || NO_PHONE,
     ].map(cell_));
     const start = sh.getLastRow() + 1;
     sh.getRange(start, 1, rows.length, LONG_HEADERS.length).setNumberFormat('@').setValues(rows);
@@ -257,7 +258,7 @@ function checkCourse_(c) {
   if (c.facultyName.length < 2 || c.facultyName.length > 80) return "enter the faculty's name.";
   if (!FACID_RE.test(c.facultyId)) return "enter the faculty's employee ID.";
   if (!EMAIL_RE.test(c.facultyEmail)) return "enter the faculty's email.";
-  if (!/^\d{10}$/.test(c.facultyPhone)) return "enter the faculty's 10-digit mobile number.";
+  if (c.facultyPhone && !/^\d{10}$/.test(c.facultyPhone)) return "the faculty's mobile must be 10 digits (or leave it blank if you don't have it).";
   return '';
 }
 
@@ -367,7 +368,7 @@ function savedFor_(team) {
     out[k].courses.push({
       type: row[L['Course type']], code: row[L['Course code']], name: row[L['Course name']], slot: row[L['Slot']],
       facultyName: row[L['Faculty name']], facultyId: row[L['Faculty ID']],
-      facultyEmail: row[L['Faculty email']], facultyPhone: row[L['Faculty mobile']],
+      facultyEmail: row[L['Faculty email']], facultyPhone: row[L['Faculty mobile']] === NO_PHONE ? '' : row[L['Faculty mobile']],
     });
   }
   return out;

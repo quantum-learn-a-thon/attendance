@@ -310,7 +310,7 @@
     if (c.facultyName.length < 2) return ["facultyName", "enter the faculty's name."];
     if (!FACID_RE.test(c.facultyId)) return ["facultyId", "enter the faculty's employee ID."];
     if (!EMAIL_RE.test(c.facultyEmail)) return ["facultyEmail", "enter the faculty's email."];
-    if (!/^\d{10}$/.test(c.facultyPhone)) return ["facultyPhone", "enter the faculty's 10-digit mobile number."];
+    if (c.facultyPhone && !/^\d{10}$/.test(c.facultyPhone)) return ["facultyPhone", "the faculty's mobile must be 10 digits (or leave it blank if you don't have it)."];
     return null;
   }
 
