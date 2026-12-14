@@ -89,6 +89,7 @@ function doPost(e) {
     if (d.action === 'save') return json_(save_(d));
     if (d.action === 'ocSave') return json_(ocSave_(d));
     if (d.action === 'fixRows') return json_(fixRows_(d));
+    if (d.action === 'cancelOd') return json_(cancelOd_(d));
     if (d.action === 'dashLogin') return json_(dashLogin_(d));
     if (d.action === 'dashData') return json_(dashData_(d));
     if (d.action === 'dashLogout') return json_(dashLogout_(d));
@@ -295,6 +296,30 @@ function fixRows_(d) {
     rebuildWide_(sh);
     SpreadsheetApp.flush();
     return { ok: true, fixed: plan.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Coordinator-only: remove a student's whole OD entry (all their course rows), e.g. when they cancel.
+// d.regNo plus d.expect (how many rows the caller saw) so nothing unexpected is deleted.
+function cancelOd_(d) {
+  if (!coord_(d)) return { ok: false, error: 'Coordinator login required.' };
+  const regNo = up_(d.regNo).replace(/\s/g, '');
+  if (!REGNO_RE.test(regNo)) return { ok: false, error: 'Invalid register number.' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const sh = ensureLong_();
+    const data = sh.getDataRange().getValues();
+    const hits = [];
+    for (let r = 1; r < data.length; r++) if (up_(data[r][L['Reg no']]) === regNo) hits.push(r);
+    if (!hits.length) return { ok: false, error: 'No OD rows for ' + regNo + '.' };
+    if (Number(d.expect) !== hits.length) return { ok: false, error: regNo + ' has ' + hits.length + ' rows, expected ' + d.expect + '. Nothing was deleted.' };
+    for (let i = hits.length - 1; i >= 0; i--) sh.deleteRow(hits[i] + 1);
+    rebuildWide_(sh);
+    SpreadsheetApp.flush();
+    return { ok: true, deleted: hits.length };
   } finally {
     lock.releaseLock();
   }
