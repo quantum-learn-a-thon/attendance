@@ -483,8 +483,8 @@
   // ───────────── start ─────────────
   document.documentElement.classList.remove("no-js");
   // CLOSED: participants only see the "closed" page. VIEW_ONLY: they can log in and check their entry, not edit it.
-  var CLOSED = false;
-  var VIEW_ONLY = true;
+  var CLOSED = true;
+  var VIEW_ONLY = false;
   if (CLOSED) { store("od-creds", null); show("view-closed"); return; }
   if (VIEW_ONLY) {
     $("#view-only-note").hidden = false;

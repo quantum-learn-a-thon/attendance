@@ -23,7 +23,7 @@ const WIDE_SHEET = 'OD - by student';
 const LONG_SHEET = 'OD - by course';
 const MAX_COURSES = 12;
 const OD_OPEN = false; // false = participants can't submit or change their entry (dashboard still works)
-const OD_VIEW = true;  // with OD_OPEN false: participants may still log in and VIEW their saved entry
+const OD_VIEW = false;  // with OD_OPEN false: participants may still log in and VIEW their saved entry
 const OD_CLOSED_MSG = 'OD submissions are closed. For any queries, please contact a coordinator.';
 const NO_PHONE = 'Not available'; // stored when a student doesn't know the faculty's mobile
 
